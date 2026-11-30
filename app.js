@@ -116,6 +116,86 @@ function renderSensitivity(){
  });
 }
 
+const hourShareGroups=(()=>{
+  const bands=['valley','flat','peak','sharp'];
+  const percentUnits=1000;
+  const hourUnits=1000000;
+  function classify(types){
+    const indices=types.map(type=>bands.indexOf(type==='deepValley'?'valley':type));
+    if(indices.length!==24||indices.includes(-1))throw new Error('分时时段数据不完整');
+    return indices;
+  }
+  function summarize(types,shares){
+    const counts=bands.map(()=>0),raw=bands.map(()=>0);
+    classify(types).forEach((band,h)=>{counts[band]++;raw[band]+=Math.max(0,shares[h]||0);});
+    const total=raw.reduce((a,b)=>a+b,0);
+    if(!total)return {counts,totals:raw};
+    const exact=raw.map(value=>value/total*100*percentUnits);
+    const rounded=exact.map(Math.floor);
+    const remainder=100*percentUnits-rounded.reduce((a,b)=>a+b,0);
+    const order=bands.map((_,i)=>i).sort((a,b)=>(exact[b]-rounded[b])-(exact[a]-rounded[a]));
+    for(const i of order.slice(0,remainder))rounded[i]++;
+    return {counts,totals:rounded.map(value=>value/percentUnits)};
+  }
+  function spread(types,totals){
+    const indices=classify(types);
+    const counts=bands.map((_,i)=>indices.filter(band=>band===i).length);
+    if(totals.length!==bands.length||totals.some(v=>!Number.isFinite(v)||v<0||v>100))throw new Error('各时段占比须为 0% 至 100%');
+    const units=totals.map(v=>Math.round(v*hourUnits));
+    if(units.reduce((a,b)=>a+b,0)!==100*hourUnits)throw new Error('各时段占比合计须为 100%');
+    if(units.some((v,i)=>v&&!counts[i]))throw new Error('该月没有的时段必须填 0%');
+    const used=bands.map(()=>0);
+    return indices.map(i=>(Math.floor(units[i]/counts[i])+Number(used[i]++<units[i]%counts[i]))/hourUnits);
+  }
+  return {summarize,spread};
+})();
+
+function initHourShareGroups(){
+  const month=document.getElementById('hourBandMonth');
+  const apply=document.getElementById('applyHourBands');
+  const message=document.getElementById('hourBandStatus');
+  const fields=[...document.querySelectorAll('[data-hour-band]')];
+  const hourly=[...document.querySelectorAll('#hourShareGrid input[data-key]')];
+  const matrices=new Map();
+  let signature=null,types;
+  function showTotal(){
+    const total=fields.reduce((sum,field)=>sum+(field.valueAsNumber||0),0);
+    message.textContent=`合计 ${fmt(total,3)}%`;
+    message.classList.toggle('warn',Math.abs(total-100)>1e-6);
+  }
+  function sync(){
+    const inputs=getInputs();
+    types=matrices.get(inputs.province)?.[Number(month.value)];
+    const key=types?JSON.stringify([inputs.province,month.value,hourly.map(field=>field.value)]):null;
+    if(key!==null&&key===signature)return;
+    signature=key;
+    const summary=types?hourShareGroups.summarize(types,hourShares(inputs)):null;
+    apply.disabled=!summary;
+    fields.forEach((field,i)=>{
+      field.value=summary?.totals[i]??'';
+      field.disabled=!summary?.counts[i];
+      field.title=summary?(summary.counts[i]?`对应 ${summary.counts[i]} 小时`:'该月无此时段'):'';
+    });
+    if(summary)showTotal();
+    else{message.classList.remove('warn');message.textContent='等待本省时段数据';}
+  }
+  for(let i=0;i<12;i++)month.add(new Option(`${i+1}月`,String(i)));
+  month.addEventListener('change',sync);
+  fields.forEach(field=>field.addEventListener('input',showTotal));
+  apply.addEventListener('click',()=>{
+    if(!types)return;
+    let values;
+    try{values=hourShareGroups.spread(types,fields.map(field=>field.valueAsNumber));}
+    catch(error){message.textContent=error.message;message.classList.add('warn');return;}
+    hourly.forEach((field,h)=>{field.value=String(values[h]);});
+    signature=null;
+    render();
+  });
+  document.addEventListener('suwen-session',()=>{matrices.clear();month.value='0';sync();});
+  sync();
+  return {sync,receive(province,matrix){if(matrix)matrices.set(province,matrix);sync();}};
+}
+
     function paintReport() {
       updateHourShareStatus();
       const r = serverReport.result;
@@ -228,14 +308,17 @@ async function login(){
 }
 async function refreshReport(){
   if(!activeProfile)return;
+  hourBandEditor.sync();
   const id=++requestNumber;serverReport=null;exportReady(false);status('正在测算…');
   try{
-    const report=await api('calculate',{input:getInputs()});
+    const input=getInputs();
+    const report=await api('calculate',{input});
     if(id!==requestNumber||!activeProfile)return;
+    hourBandEditor.receive(input.province,report.priceTypes);
     serverReport=report;paintReport();status('测算已更新');exportReady(true);
   }catch(error){if(id===requestNumber){status(error.message);serverReport=null;exportReady(false);}}
 }
-function render(){updateHourShareStatus();clearTimeout(timer);requestNumber++;serverReport=null;exportReady(false);status('参数已修改，等待测算…');timer=setTimeout(refreshReport,350);}
+function render(){updateHourShareStatus();hourBandEditor.sync();clearTimeout(timer);requestNumber++;serverReport=null;exportReady(false);status('参数已修改，等待测算…');timer=setTimeout(refreshReport,350);}
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 async function renderAccounts(){
   if(!isAdminAccount())return;
@@ -270,6 +353,7 @@ document.getElementById('accountRows').addEventListener('click',handleAccountAct
 document.getElementById('resetHourSharesBtn').addEventListener('click',()=>resetHourShares(true));
 document.querySelectorAll('input[data-key]').forEach(el=>el.addEventListener('input',render));
 document.querySelectorAll('select[data-key]').forEach(el=>el.addEventListener('change',()=>{if(el.dataset.key==='province')applyProvinceDefaults();render();}));
+const hourBandEditor=initHourShareGroups();
 // Remove the legacy plaintext account cache on this origin during migration.
 localStorage.removeItem('ev-calc-accounts');sessionStorage.removeItem('ev-calc-current-user');
 try{session=JSON.parse(sessionStorage.getItem(sessionKey)||'null');}catch{saveSession(null);}

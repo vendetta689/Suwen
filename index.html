@@ -93,6 +93,14 @@
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
   <link rel="stylesheet" href="dashboard-trial.css">
+<style>
+  .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
+  .hour-band-header, .hour-band-header label { display: flex; align-items: center; gap: 8px; margin: 0; }
+  .hour-band-header { justify-content: space-between; flex-wrap: wrap; font-size: 12px; }
+  .hour-band-header select { width: auto; padding: 4px 6px; }
+  .hour-share-grid.hour-band-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
+  .hour-share-toolbar.hour-band-actions { margin-top: 8px; flex-wrap: wrap; }
+</style>
 <link rel="stylesheet" href="scenarios.css">
 <link rel="stylesheet" href="admin-energy.css">
 </head>
@@ -167,7 +175,18 @@
         <span id="hourShareTotal" class="hour-share-total">合计100.00%</span>
         <button id="resetHourSharesBtn" type="button">恢复本省默认</button>
       </div>
-      <div class="hour-share-grid" id="hourShareGrid">
+      <div class="hour-band-panel" role="group" aria-label="按电价时段汇总充电比例">
+  <div class="hour-band-header"><strong>分时占比</strong><label for="hourBandMonth">参考月份 <select id="hourBandMonth" title="仅用于归类和分摊；全年测算仍按实际月份时段"></select></label></div>
+  <div class="hour-share-grid hour-band-fields">
+    <label>谷（含深谷，%）<input data-hour-band="valley" type="number" min="0" max="100" step="any" disabled></label>
+    <label>平（%）<input data-hour-band="flat" type="number" min="0" max="100" step="any" disabled></label>
+    <label>峰（%）<input data-hour-band="peak" type="number" min="0" max="100" step="any" disabled></label>
+    <label>尖峰（%）<input data-hour-band="sharp" type="number" min="0" max="100" step="any" disabled></label>
+  </div>
+  <div class="hour-share-toolbar hour-band-actions"><span id="hourBandStatus" class="hour-share-total" role="status"></span><button id="applyHourBands" type="button" disabled>平均分摊到24小时</button></div>
+</div>
+
+<div class="hour-share-grid" id="hourShareGrid">
         <label>00-01<input data-key="hourShare0" type="number" value="7.828477" min="0" step="0.01"></label>
         <label>01-02<input data-key="hourShare1" type="number" value="2.365317" min="0" step="0.01"></label>
         <label>02-03<input data-key="hourShare2" type="number" value="1.780946" min="0" step="0.01"></label>
@@ -309,7 +328,7 @@
   
   <script src="settings.js"></script>
 <script src="legacy-export.js"></script>
-<script src="app.js?v=20261127-on-demand"></script>
+<script src="app.js?v=20261130-hour-bands"></script>
   <script src="pptxgen.bundle.js"></script>
   <script src="ppt-dashboard.js?v=20261127-on-demand"></script>
 <dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>管理员 · 分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261127-on-demand"></iframe></dialog><script src="admin-energy-client.js"></script>
