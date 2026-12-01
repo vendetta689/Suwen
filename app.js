@@ -1,3 +1,164 @@
+const deriveChargingArea=(source,value,guns)=>{
+ if(!Number.isFinite(value)||value<=0||!Number.isFinite(guns)||guns<=0)return null;
+ return source==='unit'
+  ?{unit:value,area:Number((value*guns).toPrecision(15))}
+  :{unit:value/guns,area:value};
+};
+
+const chargingOnlyModel=(report,area,year=1)=>{
+ const {x,costs,rows}=report;
+ const guns=x.fastGuns+x.slowGuns;
+ if(!Number.isFinite(area)||area<=0||area>x.siteArea||guns<=0||!rows.length)return null;
+ const share=area/x.siteArea;
+ const otherInvest=costs.other??0;
+ const fixed=costs.transformer+costs.guns+costs.pv+costs.steel+costs.battery+costs.lounge+costs.grid;
+ const annual=rows.map(y=>{
+  const loss=y.baseCost-y.electricityIncome;
+  const power=y.pvGain+y.storageGain-loss;
+  return {service:y.serviceIncome,pv:y.pvGain,storage:y.storageGain,loss,power,gross:y.serviceIncome+power};
+ });
+ function scenario(ratio){
+  const civil=costs.civil*ratio, other=otherInvest*ratio, invest=fixed+civil+other;
+  let cumulative=-invest,payback=invest===0?0:null;
+  const years=rows.map((y,i)=>{
+   const rent=y.landCost*ratio;
+   const oldInsurance=y.opBreakdown?.propertyInsurance;
+   const ops=oldInsurance===undefined?y.ops:y.ops-oldInsurance+invest/1000;
+   const replacement=y.replacementCost;
+   const brand=y.brand??0,carLife=y.carLife??0;
+   const actual=annual[i].gross+brand+carLife-rent-ops-y.tax;
+   const net=actual-replacement;
+   if(payback===null&&net>0&&cumulative+net>=0)payback=i-cumulative/net;
+   cumulative+=net;
+   return {...annual[i],rent,ops,tax:y.tax,brand,carLife,actual,replacement,net,cumulative};
+  });
+  return {fixed,civil,other,invest,payback,rows:years,rentTotal:years.reduce((sum,y)=>sum+y.rent,0)};
+ }
+ const full=scenario(1),compact=scenario(share);
+ const index=Math.min(rows.length,Math.max(1,Math.floor(year)||1))-1;
+ const selected=compact.rows[index],daily={};
+ for(const key of ['service','pv','storage','loss','power','gross','rent','ops','tax','brand','carLife','actual'])daily[key]=selected[key]*10000/365;
+ daily.perGun=daily.gross/guns;
+ daily.actualPerGun=daily.actual/guns;
+ daily.kwh=rows[index].annualLoad/365;
+ daily.unitFee=x.serviceFee;
+ return {area,areaOther:x.siteArea-area,areaPerSpace:area/guns,share,guns,full,compact,daily,projectInvest:costs.total,investGap:costs.total-compact.invest,otherInvest,
+  civilSaved:full.civil-compact.civil,rentSaved:full.rows[0].rent-compact.rows[0].rent};
+};
+
+(()=>{
+ let latest,dialog,areaInput,unitInput,yearInput,body,areaSource='total';
+ const num=(v,d=0)=>new Intl.NumberFormat('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+ const pay=o=>o.payback===null?'未回本':num(o.payback,2)+' 年';
+ const yuan=(v,d=0)=>num(v,d)+' 元';
+ const wan=v=>num(v,1)+' 万元';
+ const sqm=v=>num(v, Number.isInteger(v)?0:1)+' ㎡';
+ const kpi=(name,value,extra='',className='')=>`<article class="cc-cell ${className}"><h3>${name}</h3><strong>${value}</strong>${extra}</article>`;
+ function init(){
+  const button=document.createElement('button');
+  button.type='button';button.id='chargingCompareOpen';button.textContent='充电逻辑比选';
+  button.setAttribute('aria-haspopup','dialog');
+  document.querySelector('.top-actions').insertBefore(button,document.getElementById('exportScreenshotBtn'));
+  dialog=document.createElement('dialog');dialog.id='chargingCompare';dialog.setAttribute('aria-labelledby','cc-title');
+  dialog.innerHTML=`
+   <style>
+   #chargingCompare{--cc-orange:#f46b25;--cc-warm:#fff0e4;--cc-warm-ink:#9d370b;--cc-blue:#315b9f;--cc-cool:#edf3fc;--cc-line:#dce4ed;--cc-muted:#53627a;width:min(1020px,calc(100% - 28px));max-height:calc(100dvh - 28px);border:1px solid var(--cc-line);border-radius:8px;background:#f7f8fb;color:#19273b;padding:0;box-shadow:0 16px 48px #17243935;overflow:auto}
+   #chargingCompare::backdrop{background:#17243980}
+   #chargingCompareOpen{border-color:#efad8b;background:#fff1e8;color:#9d370b;font-weight:700}
+   #chargingCompareOpen:hover{background:#ffdfcc}
+   .cc-header{display:flex;justify-content:space-between;align-items:center;gap:12px;background:white;border-bottom:1px solid var(--cc-line);border-top:4px solid var(--cc-orange);padding:12px 22px;position:sticky;top:0;z-index:1}
+   .cc-header h2{margin:0;font-size:20px}.cc-main{padding:16px 22px 20px}
+   .cc-areahead,.cc-legend,.cc-break div{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+   .cc-areahead h3,.cc-cell h3{margin:0;font-size:13px}.cc-areahead label{display:flex;align-items:center;gap:8px;margin:0;color:var(--cc-muted);font-size:13px}.cc-areahead input{width:110px}
+   .cc-areahead .cc-unit input{border-color:#efad8b;background:var(--cc-warm);color:var(--cc-warm-ink);font-weight:700}
+   .cc-year{font-size:12px;color:var(--cc-muted)}.cc-year select{width:auto;margin-left:6px;padding:3px 7px}
+   .cc-bar{height:26px;margin:12px 0 7px;display:flex;overflow:hidden;border-radius:5px;background:var(--cc-cool)}
+   .cc-used{background:var(--cc-orange)}.cc-unused{background:repeating-linear-gradient(135deg,#e1eaf9 0 7px,#c7d8f0 7px 10px)}
+   .cc-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;font-size:12px;color:var(--cc-muted)}.cc-legend i{display:inline-block;width:11px;height:10px;border-radius:2px;margin-right:5px}
+   .cc-legend > div{min-width:0}.cc-legend > div:first-child b{color:var(--cc-warm-ink)}.cc-legend > div:last-child{text-align:right;color:var(--cc-blue)}.cc-legend small{display:block;font-size:12px}
+   .cc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:13px}
+   .cc-cell{padding:12px;background:white;border:1px solid var(--cc-line);border-radius:7px;min-width:0}
+   .cc-cell strong{display:block;font-size:22px;line-height:1.3;margin-top:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+   .cc-pay,.cc-gun{grid-column:span 2}.cc-pay strong{font-size:27px}.cc-gun{align-content:start}.cc-gun strong{font-size:25px;color:var(--cc-warm-ink)}
+   .cc-dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cc-dual > div{min-width:0}.cc-dual small{line-height:1.4}
+   .cc-scope{padding:8px 9px;border-radius:4px;background:var(--cc-warm);color:var(--cc-warm-ink)}
+   .cc-project{background:var(--cc-cool);color:var(--cc-blue)}
+   .cc-pairline{margin-top:5px}.cc-pairline > div{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 7px;font-size:12px}
+   .cc-split{grid-column:1/-1;margin-top:1px;color:var(--cc-muted);font-size:12px}
+   .cc-rent{grid-column:1/-1}.cc-rent > h3{margin-bottom:6px}.cc-rent strong{font-size:19px;margin-top:4px}.cc-actual{border-color:#efb898;background:#fff6ef}
+   .cc-cell small{display:block;margin-top:5px;font-size:12px}.cc-break{margin-top:6px;padding-top:5px;border-top:1px solid var(--cc-line);font-size:12px}.cc-break span{font-variant-numeric:tabular-nums}
+   .cc-warn{padding:8px 10px;background:#fff0e0;border-left:3px solid #ab602c;color:#713c19}
+   @media(max-width:690px){.cc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-pay,.cc-gun{grid-column:1/-1}}
+   @media(max-width:520px){.cc-header,.cc-main{padding-left:12px;padding-right:12px}.cc-cell{padding:9px}.cc-cell strong{font-size:18px}.cc-pay strong,.cc-gun strong{font-size:22px}.cc-legend{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-legend > div:last-child{grid-column:1/-1;text-align:left}}
+   </style>
+   <header class="cc-header"><h2 id="cc-title">充电逻辑比选</h2><label class="cc-year">日指标年份<select id="cc-year"></select></label><form method="dialog"><button type="submit" aria-label="关闭充电逻辑比选">×</button></form></header>
+   <div class="cc-main"><div class="cc-areahead"><h3>场地面积拆分</h3><label class="cc-unit">单车位面积（㎡/位） <input id="cc-unit" type="number" min="0" step="any" inputmode="decimal" title="按一枪一位折算"></label><label>充电区面积（㎡） <input id="cc-area" type="number" min="0" step="any" inputmode="decimal"></label></div>
+   <div id="cc-body" aria-live="polite"></div></div>`;
+  document.getElementById('appShell').append(dialog);
+  areaInput=dialog.querySelector('#cc-area');unitInput=dialog.querySelector('#cc-unit');body=dialog.querySelector('#cc-body');
+  yearInput=dialog.querySelector('#cc-year');
+  latest.rows.forEach((_,i)=>yearInput.add(new Option('第 '+(i+1)+' 年',i+1)));
+  yearInput.addEventListener('change',paint);
+  areaInput.addEventListener('input',()=>{areaSource='total';paint()});
+  unitInput.addEventListener('input',()=>{areaSource='unit';paint()});
+  button.addEventListener('click',()=>{
+   if(areaInput.value===''&&areaSource==='total'&&latest.x.siteArea>0)areaInput.value=Math.min(6000,latest.x.siteArea);
+   paint();dialog.showModal();
+  });
+ }
+ function paint(){
+  const total=latest.x.siteArea;
+  const guns=latest.x.fastGuns+latest.x.slowGuns;
+  const sourceInput=areaSource==='unit'?unitInput:areaInput;
+  const linked=deriveChargingArea(areaSource,sourceInput.valueAsNumber,guns);
+  const area=linked?.area;
+  if(areaSource==='unit')areaInput.value=Number.isFinite(area)?area:'';
+  else unitInput.value=linked?Number(linked.unit.toPrecision(8)):'';
+  areaInput.max=total;
+  const r=chargingOnlyModel(latest,area,Number(yearInput.value));
+  if(!r){body.innerHTML='<p class="cc-warn">'+(latest.x.fastGuns+latest.x.slowGuns<=0?'请先在原页面填写充电枪数。':total<=0?'请先在原页面填写计租总面积。':'充电区面积应大于 0，且不超过计租总面积 '+sqm(total)+'。')+'</p>';return;}
+  const {daily:d,compact,full}=r;
+  const pct=num(r.share*100,1),otherPct=num((1-r.share)*100,1);
+  const areaLabel=`充电区 ${sqm(area)}，非充电区 ${sqm(r.areaOther)}`;
+  const first=compact.rows[0],gap=compact.rows[8]?.cumulative;
+  const areaFacts=`<div class="cc-bar" role="img" aria-label="${areaLabel}"><span class="cc-used" style="width:${r.share*100}%"></span><span class="cc-unused" style="width:${(1-r.share)*100}%"></span></div>
+   <div class="cc-legend"><div><i class="cc-used"></i>充电区 <b>${sqm(area)}</b> · ${pct}%<small>充电区基础建设费 <b>${wan(compact.civil)}</b></small></div>
+   <div><i class="cc-unused"></i>非充电区 <b>${sqm(r.areaOther)}</b> · ${otherPct}%<small>非充电区基础建设费 <b>${wan(r.civilSaved)}</b></small></div>
+   <div>合计 <b>${sqm(total)}</b><small>总基础建设费 <b>${wan(full.civil)}</b></small></div></div>`;
+  const fees=`<div class="cc-break"><div>光伏增效 <span>${yuan(d.pv)}</span></div><div>储能增效 <span>${yuan(d.storage)}</span></div><div>减：基准电损 <span>${yuan(d.loss)}</span></div></div>`;
+  const columns=(left,right,contrast=false)=>[left,right].map(([label,value,note],i)=>'<div'+(contrast?' class="cc-scope'+(i?' cc-project':'')+'"':'')+'><h3>'+label+'</h3><strong>'+value+'</strong>'+note+'</div>').join('');
+  const pair=(name,left,right,cls)=>'<article class="cc-cell cc-dual '+cls+'" aria-label="'+name+'">'+columns(left,right)+'</article>';
+  const compare=`<article class="cc-cell cc-pay cc-dual" aria-label="回本与投资对比">${columns(
+   ['充电区回本',pay(compact),'<div class="cc-pairline"><div>充电区总投入 <b>'+wan(compact.invest)+'</b></div></div>'],
+   ['全面积回本（同口径）',pay(full),'<div class="cc-pairline"><div>项目总投入 <b>'+wan(r.projectInvest)+'</b></div></div>'],true)}
+   <div class="cc-split">投入差额 <b>${wan(r.investGap)}</b> · 非充电区土建 ${wan(r.civilSaved)} ＋ 其他成本分摊 ${wan(full.other-compact.other)}</div>
+   ${gap<-.00001?`<div class="cc-split">第 9 年末资金缺口 <b>${wan(-gap)}</b></div>`:''}</article>`;
+  const rent=`<article class="cc-cell cc-rent"><h3>租金对比 · ${compact.rows.length} 年测算期</h3><div class="cc-dual">${columns(
+   ['充电区首年租金',wan(first.rent),'<small>测算期累计：'+wan(compact.rentTotal)+'</small>'],
+   ['全站首年租金',wan(full.rows[0].rent),'<small>测算期累计：'+wan(full.rentTotal)+'</small>'],true)}</div></article>`;
+  const service=`<div class="cc-break"><div>日充电量 <span>${num(d.kwh)} 度</span></div><div>单度服务费 <span>${new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:4}).format(d.unitFee)} 元/度</span></div></div>`;
+  const deductions=`<div class="cc-break"><div>加：品牌收入 <span>${yuan(d.brand)}</span></div><div>加：车生活收入 <span>${yuan(d.carLife)}</span></div><div>减：租金 <span>${yuan(d.rent)}</span></div><div>减：运维 <span>${yuan(d.ops)}</span></div><div>减：税费 <span>${yuan(d.tax)}</span></div></div>`;
+  body.innerHTML=areaFacts+`<div class="cc-grid">${compare}
+   ${pair('单枪日毛利',['单枪运营毛利',yuan(d.perGun,2),'<small>元/枪/日 · 服务费＋电费收益</small>'],['单枪实际毛利',yuan(d.actualPerGun,2),'<small>元/枪/日 · 含品牌与车生活，扣租金、运维、税费</small>'],'cc-gun')}
+   ${kpi('每日服务费收入',yuan(d.service),service)}
+   ${kpi('每日电费收益',yuan(d.power),fees,'cc-energy')}
+   ${kpi('每日场站运营毛利',yuan(d.gross),'<small>服务费 ＋ 电费收益</small>')}
+   ${kpi('每日场站实际毛利',yuan(d.actual),deductions,'cc-actual')}${rent}</div>`;
+ }
+ window.paintChargingOnly=report=>{
+  latest=report;
+  if(!dialog)init();
+  document.getElementById('chargingCompareOpen').disabled=false;
+  if(dialog.open)paint();
+ };
+ window.clearChargingOnly=()=>{
+  latest=null;
+  if(dialog?.open)dialog.close();
+  const button=document.getElementById('chargingCompareOpen');
+  if(button)button.disabled=true;
+ };
+})();
+
 const HOUR_LABELS=Array.from({length:24},(_,i)=>`${i}-${i+1}`);
 const HOUR_SHARE_KEYS=HOUR_LABELS.map((_,i)=>`hourShare${i}`);
 const MONTH_DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
@@ -199,6 +360,7 @@ function initHourShareGroups(){
     function paintReport() {
       updateHourShareStatus();
       const r = serverReport.result;
+      window.paintChargingOnly?.(r);
       const first = r.rows[0];
       document.getElementById("totalCost").textContent = `${wan(r.costs.total)} 万`;
       document.getElementById("cashflowYear1").textContent = `${wan(first.net)} 万`;
@@ -265,7 +427,7 @@ function initHourShareGroups(){
 let serverReport=null, activeProfile=null, session=null, accounts=[], timer, requestNumber=0;
 const sessionKey='suwen-secure-session';
 const status=message=>{document.getElementById('calculationStatus').textContent=message;};
-function exportReady(ready){for(const id of ['exportPptBtn','exportScreenshotBtn'])document.getElementById(id).disabled=!ready;}
+function exportReady(ready){for(const id of ['exportPptBtn','exportScreenshotBtn'])document.getElementById(id).disabled=!ready;if(!ready)window.clearChargingOnly?.();}
 function currentUser(){return activeProfile?.username||'';}
 function currentAccount(){return activeProfile;}
 function isAdminAccount(){return activeProfile?.role==='admin';}
