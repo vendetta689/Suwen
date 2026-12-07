@@ -150,7 +150,7 @@
       <label>储能收益模式
         <select data-key="storageStrategy">
           <option value="ideal">理想调度 · 最多两充两放</option>
-          <option value="practical">实际运营 · 一次谷充峰放</option>
+          <option value="practical">实际运营 · 首谷充电，峰段放电</option>
         </select>
       </label>
       <label>休息区面积（㎡）<input data-key="loungeArea" type="number" value="200" step="10"></label>
@@ -322,7 +322,7 @@
           <div><span class="pill">省份逻辑</span> 八省分别采用对应测算表的逐月峰平谷时段和默认电价；切换省份会自动带入默认参数，仍可手动覆盖。</div>
           <div><span class="pill">用电曲线</span> 可手动填写24个时段占比并直接参与光伏、储能和购电成本测算；合计不等于100%时自动等比例归一。</div>
           <div><span class="pill">储能约束</span> 按逐小时电价、负荷和剩余电量测算购电节省。单台功率按125kW，变压器按功率因数1估算可用余量。</div>
-          <div><span class="pill">逐时调度</span> 理想模式每天最多两次等效循环，谷段优先，可按后续峰段缺口补平段电。实际模式每天至多选一段谷时充电、一段峰时或尖峰放电，不强制满充满放。旧Excel规则仅作对照。</div>
+          <div><span class="pill">逐时调度</span> 理想模式每天最多两次等效循环，谷段优先，可按后续峰段缺口补平段电。实际模式只在当天首个谷段充电，优先在谷段结束前充足；后续一段峰时或尖峰放电，不在后续谷段补电。旧Excel规则仅作对照。</div>
           <div><span class="pill">成本</span> 土地成本按首年成本、上涨周期和上涨比例逐年递增；年度运维成本按一个统一输入值等效应用到各年。</div>
           <div><span class="pill">敏感性</span> 当前展示单枪日充电量、服务费、储能台数、峰谷价差、土地首年成本变化后，对回本周期和首年净现金流的影响。</div>
         </div>
@@ -334,10 +334,10 @@
   
   <script src="settings.js"></script>
 <script src="legacy-export.js"></script>
-<script src="app.js?v=20261207-storage-strategy"></script>
+<script src="app.js?v=20261207-first-valley"></script>
   <script src="pptxgen.bundle.js"></script>
   <script src="ppt-dashboard.js?v=20261127-on-demand"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>管理员 · 分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261207-storage-strategy"></iframe></dialog><script src="admin-energy-client.js"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>管理员 · 分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261207-first-valley"></iframe></dialog><script src="admin-energy-client.js"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
   <div class="scenario-head"><h2 id="scenarioHeading">我的方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
   <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为新方案</button></div>
