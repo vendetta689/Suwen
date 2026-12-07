@@ -401,7 +401,7 @@ function initHourShareGroups(){
 
       const storageCycleRate = shiftedKwh => shiftedKwh / Math.max(first.storageCycleKwh * 365, 1);
       document.getElementById("storageCompareRows").innerHTML = [
-        ["统一逐时调度（用于测算）", first.ruleStorageGain, first.ruleShiftedKwh, "连续电量账；谷段优先，平段按峰段缺口补电，受功率及变压器余量约束"],
+        [r.x.storageStrategy==="practical"?"实际运营（用于测算）":"理想调度（用于测算）", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"一段谷电充电，一段峰电或尖峰放电":"谷段优先，允许平段补电；最多两次等效循环"],
         ["旧Excel固定规则（仅对照）", first.autoStorageGain, first.autoShiftedKwh, "保留旧模板固定充放电安排，不计入当前现金流"]
       ].map(([name, gain, shift, note]) => `<tr><td>${name}</td><td>${wan(gain)}</td><td>${fmt(shift / 10000, 1)} 万kWh</td><td>${fmt(storageCycleRate(shift) * 100, 1)}%</td><td class="muted">${note}</td></tr>`).join("");
 
@@ -458,6 +458,7 @@ async function startSession(){
   const me=await api('me');activeProfile=me.profile;
   Object.keys(PROVINCE_CONFIGS).forEach(key=>delete PROVINCE_CONFIGS[key]);Object.assign(PROVINCE_CONFIGS,me.metadata);
   const select=document.querySelector('select[data-key="province"]');
+  document.querySelector('select[data-key="storageStrategy"]').value='ideal';
   for(const option of select.options){option.disabled=!Object.hasOwn(PROVINCE_CONFIGS,option.value);option.hidden=option.disabled;}
   if(!isAdminAccount())select.value=activeProfile.province;
   else if(!Object.hasOwn(PROVINCE_CONFIGS,select.value))select.value=Object.keys(PROVINCE_CONFIGS)[0];

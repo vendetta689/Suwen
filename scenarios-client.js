@@ -29,6 +29,8 @@
     const select=document.querySelector('select[data-key="province"]');
     if(!Object.hasOwn(PROVINCE_CONFIGS,scenario.province))throw new Error('此账号不能调用该省份方案');
     select.value=scenario.province;applyProvinceDefaults();
+    const strategy=document.querySelector('select[data-key="storageStrategy"]');
+    if(strategy)strategy.value=scenario.input.storageStrategy??'ideal';
     for(const field of document.querySelectorAll('input[data-key]'))if(Object.hasOwn(scenario.input,field.dataset.key))field.value=scenario.input[field.dataset.key];
     selected=scenario;el('scenarioName').value=scenario.name;baseline=fingerprint(getInputs());updateHourShareStatus();
     await refreshReport();if(live()){el('scenarioStatus').textContent='方案已调用';dialog.close();}
