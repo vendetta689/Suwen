@@ -5,6 +5,36 @@ const deriveChargingArea=(source,value,guns)=>{
   :{unit:value/guns,area:value};
 };
 
+// Inverse target only: keep demand and the average saving per shifted kWh fixed.
+const gunMarginTarget=(daily,row,guns)=>{
+ const goal=100,eps=1e-8,shift=(row.shiftedKwh||0)/365,ceiling=row.storagePotentialKwh/365;
+ const rate=daily.storage>0&&shift>0?daily.storage/shift:0;
+ const steps=[];
+ let fee=Math.min(.25,daily.unitFee),factor=1;
+ const margin=()=> (daily.gross+(fee-daily.unitFee)*daily.kwh+(factor-1)*daily.storage)/guns;
+ const record=label=>steps.push({label,fee,shift:shift*factor,storage:daily.storage*factor,margin:margin()});
+ const start=margin();
+ record(daily.unitFee>.25?'按上限计算':'当前');
+ while(margin()<goal-eps){
+  if(fee<.25&&daily.kwh>0){
+   fee=Math.min(.25,fee+.10);
+   record('调服务费');
+   if(margin()>=goal-eps)break;
+  }
+  if(rate&&Number.isFinite(ceiling)&&shift*factor<ceiling-eps){
+   const next=Math.min(factor*1.1,ceiling/shift);
+   const label=next<factor*1.1-eps?'至循环上限':'转移电量 +10%';
+   factor=next;
+   record(label);
+  }else if(fee>=.25||!daily.kwh)break;
+ }
+ const missing=goal*guns-daily.gross-(fee-daily.unitFee)*daily.kwh;
+ const need=missing>eps*guns?missing:0;
+ const short=Math.max(0,goal-margin());
+ return {fee,steps,need,short,shift,ceiling,rate,extraKwh:rate?need/rate:null,
+  requiredStorage:daily.storage+need,projected:margin(),met:short<eps,already:start>=goal-eps};
+};
+
 const chargingOnlyModel=(report,area,year=1)=>{
  const {x,costs,rows}=report;
  const guns=x.fastGuns+x.slowGuns;
@@ -67,6 +97,7 @@ const chargingOnlyModel=(report,area,year=1)=>{
  daily.kwh=rows[index].annualLoad/365;
  daily.unitFee=x.serviceFee;
  return {area,areaOther:x.siteArea-area,areaPerSpace:area/guns,share,guns,full,compact,daily,projectInvest:costs.total,investGap:costs.total-compact.invest,otherInvest,
+  gunGoal:gunMarginTarget(daily,rows[index],guns),
   limit8,parity,target85,civilSaved:full.civil-compact.civil,rentSaved:full.rows[0].rent-compact.rows[0].rent};
 };
 
@@ -77,6 +108,25 @@ const chargingOnlyModel=(report,area,year=1)=>{
  const yuan=(v,d=0)=>num(v,d)+' 元';
  const wan=v=>num(v,1)+' 万元';
  const sqm=v=>num(v, Number.isInteger(v)?0:1)+' ㎡';
+ function goalView(r){
+  const g=r.gunGoal,d=r.daily;
+  const fee=v=>v.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:4});
+  const status=g.already?'已达标':g.met?'按当前度电收益估算可达标':'仍差 '+yuan(g.short,2)+'/枪/日';
+  const reason=!g.need?'无需提高储能收益':!g.rate?'无可用储能增效，无法折算':!Number.isFinite(g.ceiling)?'缺少循环上限数据':!g.met?'已达循环上限':'按每轮增加 10% 试算';
+  const extra=g.extraKwh>0?'至少增加 '+num(g.extraKwh,1)+' 度/日（'+num(g.extraKwh/g.shift*100,2)+'%）':reason;
+  const row=s=>'<tr><td>'+s.label+'</td><td>'+fee(s.fee)+'</td><td>'+num(s.shift,1)+'</td><td>'+num(s.storage,2)+'</td><td>'+num(s.margin,2)+'</td></tr>';
+  return `<article class="cc-cell cc-goal">
+   <div class="cc-goal-title"><h3>单枪运营毛利目标 · 100 元/天</h3><b>${status}</b></div>
+   <div class="cc-goal-list">
+    <div>试算服务费<strong>${fee(g.fee)} 元/度</strong><small>${d.unitFee>.25?'原服务费超过上限，按 0.25 元试算':'当前 '+fee(d.unitFee)+' 元/度 · 上限 0.25 元'}</small></div>
+    <div>储能每天至少增收<strong>${yuan(g.need,2)}</strong><small>储能日增效 ${num(d.storage,2)} → ${num(g.requiredStorage,2)} 元</small></div>
+    <div>所需日转移电量<strong>${g.extraKwh>0?num(g.shift+g.extraKwh,1)+' 度':g.need?'无法折算':'无需增加'}</strong><small>${extra}</small></div>
+    <div>试算单枪运营毛利<strong>${yuan(g.projected,2)}</strong><small>${g.need?reason:'按试算服务费计算'}${g.need&&g.rate&&Number.isFinite(g.ceiling)?' · 上限 '+num(g.ceiling,1)+' 度/日':''}</small></div>
+   </div>
+   <details><summary>查看试算过程</summary><div class="cc-steps"><table><thead><tr><th>调整项</th><th>服务费（元/度）</th><th>日转移电量（度）</th><th>储能日增效（元）</th><th>单枪日毛利（元）</th></tr></thead><tbody>${g.steps.map(row).join('')}</tbody></table></div>
+   <small>每轮先将服务费上调 0.10 元/度，最高 0.25 元；仍未达标，再将上轮转移电量提高 10%，不超过当前模式的循环上限。按所选年份的日均充电量和储能每度收益不变估算，实际放电还受分时负荷和设备功率限制。试算不改主表。</small></details>
+  </article>`;
+ }
  const kpi=(name,value,extra='',className='')=>`<article class="cc-cell ${className}"><h3>${name}</h3><strong>${value}</strong>${extra}</article>`;
  function init(){
   const button=document.createElement('button');
@@ -101,6 +151,14 @@ const chargingOnlyModel=(report,area,year=1)=>{
    .cc-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;font-size:12px;color:var(--cc-muted)}.cc-legend i{display:inline-block;width:11px;height:10px;border-radius:2px;margin-right:5px}
    .cc-legend > div{min-width:0}.cc-legend > div:first-child b{color:var(--cc-warm-ink)}.cc-legend > div:last-child{text-align:right;color:var(--cc-blue)}.cc-legend small{display:block;font-size:12px}
    .cc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:13px}
+   .cc-goal{grid-column:1/-1}.cc-goal-title{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+   .cc-goal-title b,.cc-goal-list strong{color:var(--cc-warm-ink)}
+   .cc-goal-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:16px 0;font-size:13px}
+   .cc-goal-list small,.cc-goal details small{color:var(--cc-muted);line-height:1.6}
+   .cc-goal summary{cursor:pointer;font-size:13px;color:var(--cc-blue)}
+   .cc-steps{overflow:auto;margin:8px 0}.cc-steps table{width:100%;font-size:12px;border-collapse:collapse;white-space:nowrap}
+   .cc-steps :is(td,th){text-align:right;padding:8px;border-bottom:1px solid var(--cc-line)}.cc-steps :is(td,th):first-child{text-align:left}
+   @media(max-width:800px){.cc-goal-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
    .cc-cell{padding:12px;background:white;border:1px solid var(--cc-line);border-radius:7px;min-width:0}
    .cc-cell strong{display:block;font-size:22px;line-height:1.3;margin-top:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
    .cc-pay,.cc-gun{grid-column:span 2}.cc-pay strong{font-size:27px}.cc-gun{align-content:start}.cc-gun strong{font-size:25px;color:var(--cc-warm-ink)}
@@ -150,7 +208,7 @@ const chargingOnlyModel=(report,area,year=1)=>{
   if(fit&&guns>0&&total>0&&area>total){
    const actual=chargingOnlyModel(latest,total,Number(yearInput.value));
    fit.paint(benchmark.info,latest.x,area,null,actual.target85);
-   body.innerHTML='<div class="cc-grid">'+kpi('实际项目总投入',wan(actual.projectInvest))+kpi('实际项目回本',pay(actual.full))+kpi('实际首年租金',wan(actual.full.rows[0].rent))+kpi('单枪实际毛利',yuan(actual.daily.actualPerGun,2))+'</div>';return;
+   body.innerHTML='<div class="cc-grid">'+kpi('实际项目总投入',wan(actual.projectInvest))+kpi('实际项目回本',pay(actual.full))+kpi('实际首年租金',wan(actual.full.rows[0].rent))+kpi('单枪运营毛利',yuan(actual.daily.perGun,2))+goalView(actual)+'</div>';return;
   }
   fit?.paint(benchmark.info,latest.x,area,r,r?.target85);
   if(!r){body.innerHTML='<p class="cc-warn">'+(guns<=0?'请先在原页面填写充电枪数。':total<=0?'请先在原页面填写计租总面积。':fit?'请输入大于零的有效面积。':'充电区面积应大于 0，且不超过计租总面积 '+sqm(total)+'。')+'</p>';return;}
@@ -177,6 +235,7 @@ const chargingOnlyModel=(report,area,year=1)=>{
   const deductions=`<div class="cc-break"><div>加：品牌收入 <span>${yuan(d.brand)}</span></div><div>加：车生活收入 <span>${yuan(d.carLife)}</span></div><div>减：租金 <span>${yuan(d.rent)}</span></div><div>减：运维 <span>${yuan(d.ops)}</span></div><div>减：税费 <span>${yuan(d.tax)}</span></div></div>`;
   const finance=`<div class="cc-grid">${compare}
    ${pair('单枪日毛利',['单枪运营毛利',yuan(d.perGun,2),'<small>每枪每天 · 服务费及电费收益</small>'],['单枪实际毛利',yuan(d.actualPerGun,2),'<small>每枪每天 · 含配套收入，已扣租金、运维和税费</small>'],'cc-gun')}
+   ${goalView(r)}
    ${kpi('每日服务费收入',yuan(d.service),service)}
    ${kpi('每日电费收益',yuan(d.power),fees,'cc-energy')}
    ${kpi('每日场站运营毛利',yuan(d.gross),'<small>服务费 ＋ 电费收益</small>')}
