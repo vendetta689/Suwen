@@ -1,46 +1,62 @@
-:root { --bg:#f3f5f8; --panel:#fff; --ink:#10213b; --muted:#7d899a; --line:#e7ebf0; --brand:#f36b26; --blue:#315e82; --good:#168f73; --shadow:0 5px 20px rgba(18,34,54,.045); }
-body { background:#e8ebef; color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
-#appShell { max-width:1600px; margin:18px auto; background:var(--bg); min-height:calc(100vh - 36px); box-shadow:0 16px 44px rgba(23,34,54,.08); }
-header { position:sticky; top:0; padding:19px 26px; background:#fff; border-bottom:1px solid var(--line); }
-.topbar { align-items:center; }
-h1 { font-size:20px; font-weight:800; }
-.brand-accent { color:var(--brand); }
-header .subtitle { font-size:11px; margin-top:5px; color:#8a95a5; }
-.top-actions button { min-height:36px; padding:8px 13px; font-size:12px; border-color:#e2e7ed; color:#43546b; }
-.top-actions button:hover { border-color:var(--brand); color:var(--brand); }
-#exportPptBtn { background:var(--brand); color:#fff; border-color:var(--brand); }
-main { grid-template-columns:minmax(310px,370px) minmax(0,1fr); gap:14px; max-width:none; padding:16px; }
-.panel,.kpi { background:#fff; border:1px solid #e8ebef; border-radius:8px; box-shadow:var(--shadow); }
-.inputs { top:90px; max-height:calc(100vh - 105px); padding:18px; }
-.section-title { font-size:13px; color:var(--ink); border-color:#edf0f3; margin:18px 0 12px; padding-top:17px; }
-.section-title:first-child { margin-top:0; }
-.section-title::before { content:""; display:inline-block; width:4px; height:14px; margin-right:8px; vertical-align:-2px; background:var(--brand); border-radius:2px; }
-label { font-size:12px; color:#5d6b7d; margin:8px 0; grid-template-columns:minmax(0,1fr) 112px; }
-input,select { min-height:34px; border-color:#e0e6ec; background:#fafbfc; color:#182b44; border-radius:5px; }
-input:focus,select:focus { outline:2px solid rgba(243,107,38,.13); border-color:var(--brand); background:#fff; }
-.results { gap:14px; min-width:0; }
-.kpis { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
-.kpi { min-height:123px; padding:17px 18px; position:relative; }
-.kpi:first-child { border-top:3px solid var(--brand); }
-.kpi .label { font-size:11px; color:#8894a4; }
-.kpi .value { margin-top:13px; font-size:25px; color:var(--ink); }
-.kpi:first-child .value { color:var(--brand); }
-.kpi .value.positive { color:var(--good); }
-.kpi .value.negative { color:var(--bad); }
-.kpi .note { font-size:10px; line-height:1.5; }
-.content { padding:18px; }
-.content h2 { font-size:14px; margin-bottom:14px; }
-.content h2::before { content:""; display:inline-block; width:8px; height:8px; margin-right:8px; border-radius:50%; background:var(--brand); vertical-align:2px; }
-table { font-size:12px; }
-th,td { padding:10px 9px; border-color:#edf0f3; }
-th { background:#f8f9fb; color:#8793a2; font-size:11px; }
-tbody tr:hover { background:#fbfcfd; }
-.bar-fill { background:var(--brand); }
-.pill { color:#d75d20; background:#fff0e8; }
-.login-screen { background:#edf0f3; }
-.login-box { box-shadow:0 16px 44px rgba(23,34,54,.10); padding:30px; }
-.login-box h1 { font-size:21px; }
-.primary-btn { background:var(--brand); border-color:var(--brand); }
-.primary-btn:hover { background:#d95718; border-color:#d95718; }
-@media(max-width:1000px) { #appShell { margin:0; min-height:100vh; } main { grid-template-columns:1fr; } .inputs { position:static; max-height:none; } .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:560px) { header { padding:15px; position:static; } .topbar { align-items:flex-start; flex-direction:column; } .top-actions { justify-content:flex-start; } main { padding:10px; } .inputs,.content { padding:14px; } .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .kpi { padding:13px; min-height:110px; } .kpi .value { font-size:20px; } label { grid-template-columns:minmax(0,1fr) 105px; } .hour-share-grid label { grid-template-columns:1fr; } }
+:root{--bg:#f4f4f4;--panel:#fff;--ink:#202936;--muted:#606875;--line:#e5e6e8;--brand:#c34a11;--blue:#34577e;--good:#236955;--bad:#b83c2c;--shadow:none}
+body,button,input,select,#chargingCompare{font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0}
+body,.login-screen{background:var(--bg);color:var(--ink)}
+#appShell{max-width:1680px;margin:auto}
+#appShell>header{padding:16px 24px;position:sticky;top:0}
+.topbar,.top-actions{gap:8px;flex-wrap:wrap}
+.topbar>div:first-child{flex-shrink:0}
+h1{font-size:20px;font-weight:700}
+header .subtitle{display:none}
+.top-actions button,button,input,select{border-radius:6px;border-color:#d9dce0;min-height:34px;font-size:13px;padding:8px 12px}
+button:hover{background:#f7f7f7;color:var(--ink);border-color:#b7bdc5}
+input:focus,select:focus,button:focus-visible{outline:2px solid #eb692338;border-color:var(--brand)}
+.primary-btn,#exportPptBtn{background:var(--brand);border-color:var(--brand);color:white}
+.primary-btn:hover,#exportPptBtn:hover{background:#a43b0b}
+main{grid-template-columns:minmax(320px,356px) minmax(0,1fr);gap:16px;max-width:none;padding:16px 24px}
+.panel,.kpi{background:white;box-shadow:none;border:0;border-radius:8px}
+.inputs{top:84px;max-height:calc(100dvh - 100px);padding:16px}
+.section-title{margin:16px 0 8px;padding-top:16px;font-size:14px;border-color:var(--line)}
+.section-title:first-child{margin:0;padding:0}
+label{font-size:13px;color:#414d5d;margin:8px 0;grid-template-columns:minmax(0,1fr) 112px;gap:8px}
+input,select{padding:8px}
+.results,.kpis,.grid-2{gap:16px;min-width:0}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi,.content{padding:16px;min-width:0;overflow:auto}
+.kpi .value{font-size:25px;font-weight:650;line-height:1.25}
+.kpi .note{font-size:12px;line-height:1.5;color:var(--muted)}
+#payback{color:var(--brand)}
+.content h2{font-size:15px;margin-bottom:16px}
+table{font-size:13px}
+.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.content td:last-child,.content th,.content td:first-child{white-space:normal;overflow-wrap:anywhere}
+.content td.muted{font-size:12px;line-height:1.5}
+#profitRows td:first-child,#costRows td:first-child{min-width:84px}
+#storageCompareRows td:first-child{min-width:68px}
+.content th{line-height:1.4}
+.content table:has(#profitRows,#costRows,#opRows) th:nth-child(2){white-space:nowrap}
+#profitRows td:first-child{min-width:100px}
+.hour-share-grid input::-webkit-inner-spin-button{appearance:none}
+.content .bar-fill{border-radius:2px}
+.inputs select[data-key="storageStrategy"]{font-size:13px}
+th,td{padding:8px;line-height:1.5;border-color:#ededed}
+th{background:#f7f7f7;color:#505965;font-size:12px}
+tbody tr:hover{background:#fafafa}
+.bar-fill{background:var(--brand)}
+.pill{color:var(--ink);background:none;padding:0 8px 0 0;font-size:13px}
+.login-box{padding:32px;box-shadow:0 8px 32px #00000009}
+.login-box h1{font-size:22px;margin-bottom:16px}
+.login-box .subtitle{margin:0 0 16px;font-size:14px;color:var(--muted)}
+.login-box label{margin:16px 0;gap:8px}
+.login-box input,.login-box button{min-height:42px;font-size:14px}
+#scenarioDialog{padding:24px}
+#scenarioDialog .scenario-editor,#scenarioDialog .scenario-search{gap:8px}
+#scenarioDialog .scenario-search select{width:auto}
+#scenarioDialog .scenario-search input{min-width:140px}
+#chargingCompare .cc-main{padding:16px}
+#chargingCompare .cc-grid{gap:8px;margin-top:16px}
+#chargingCompare .cc-cell{border:none;padding:16px}
+#chargingCompare .cc-header{padding:16px;border-top:0}
+@media(max-width:1250px){#appShell>header{position:static}.inputs{top:16px;max-height:calc(100dvh - 32px)}.kpis{gap:8px}.kpi .value{font-size:21px}}
+@media(max-width:1080px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two,.grid-2{grid-template-columns:1fr}}
+@media(max-width:1000px){main{grid-template-columns:1fr}.inputs{position:static;max-height:none}}
+@media(max-width:600px){#appShell>header,main,#scenarioDialog,#chargingCompare .cc-main{padding:16px}.topbar{align-items:flex-start;flex-direction:column}.top-actions{justify-content:flex-start}.top-actions button{padding:8px;font-size:12px}.kpi,#chargingCompare .cc-cell{padding:12px}.kpi .value{font-size:19px}th,td{padding:8px 4px;font-size:12px}.login-box{padding:24px}#chargingCompare .cc-header{padding:8px}}

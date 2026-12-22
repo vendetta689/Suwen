@@ -92,7 +92,7 @@
     #exportPptBtn:hover { background:#d95718; }
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
-  <link rel="stylesheet" href="dashboard-trial.css">
+  <link rel="stylesheet" href="dashboard-trial.css?v=20261222-site-fit">
 <style>
   .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
   .hour-band-header, .hour-band-header label { display: flex; align-items: center; gap: 8px; margin: 0; }
@@ -101,14 +101,14 @@
   .hour-share-grid.hour-band-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
   .hour-share-toolbar.hour-band-actions { margin-top: 8px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="scenarios.css">
-<link rel="stylesheet" href="admin-energy.css">
+<link rel="stylesheet" href="scenarios.css?v=20261222-site-fit">
+<link rel="stylesheet" href="admin-energy.css?v=20261222-site-fit">
 </head>
 <body>
   <section id="loginView" class="login-screen">
     <div class="panel login-box">
-      <h1>登录测算工具</h1>
-      <div class="subtitle">请输入账户名和密码后继续</div>
+      <h1>光储充场站投资测算</h1>
+      <div class="subtitle">账号登录</div>
       <label>账户名<input id="loginUsername" type="text" autocomplete="username" value=""></label>
       <label>密码<input id="loginPassword" type="password" autocomplete="current-password" value=""></label>
       <div id="loginError" class="error"></div>
@@ -121,14 +121,14 @@
     <div class="topbar">
       <div>
         <h1>光储充 <span class="brand-accent">投资测算</span></h1>
-        <div class="subtitle">场站投资驾驶舱　 /　 配置 · 收益 · 光储增效</div>
+        <div class="subtitle">场站建设与经营收益</div>
       </div>
       <div class="top-actions">
         <span id="currentUser" class="muted"></span>
         <button id="adminEnergyOpen" class="hidden" type="button">分时电力分析</button>
-<button id="scenarioOpen" type="button">我的方案库</button>
+<button id="scenarioOpen" type="button">方案库</button>
 <button id="exportScreenshotBtn" type="button">导出截图</button>
-        <button id="exportPptBtn" type="button">导出PPT看板</button>
+        <button id="exportPptBtn" type="button">导出 PPT</button>
         <button id="accountToggleBtn" type="button">账户管理</button>
         <button id="logoutBtn" type="button">退出登录</button>
       </div>
@@ -139,8 +139,8 @@
     <aside class="panel inputs">
       <div id="calculationStatus" role="status" class="muted"></div>
 <div class="section-title">场地配置</div>
-      <label>拟租赁场站规模（㎡）<input data-key="siteArea" type="number" value="6700" step="100"></label>
-      <label>变压器功率（kVA）<input data-key="transformerKva" type="number" value="4800" step="100"></label>
+      <label>拟租面积（㎡）<input data-key="siteArea" type="number" value="6700" step="100"></label>
+      <label>箱变容量（kVA）<input data-key="transformerKva" type="number" value="4800" step="100"></label>
       <label>快充枪数（枪）<input data-key="fastGuns" type="number" value="68" step="1"></label>
       <label>慢充枪数（枪）<input data-key="slowGuns" type="number" value="0" step="1"></label>
       <label>光伏面积（㎡）<input data-key="pvArea" type="number" value="2977" step="10"></label>
@@ -149,16 +149,16 @@
       <label>储能台数（台）<input data-key="batteryUnits" type="number" value="18" step="1"></label>
       <label>储能收益模式
         <select data-key="storageStrategy">
-          <option value="ideal">理想调度 · 最多两充两放</option>
-          <option value="practical">实际运营 · 首谷充电，峰段放电</option>
+          <option value="ideal">理想调度</option>
+          <option value="practical">实际运营</option>
         </select>
       </label>
       <label>休息区面积（㎡）<input data-key="loungeArea" type="number" value="200" step="10"></label>
       <label>外线工程成本（万元）<input data-key="externalLineCost" type="number" value="120" step="1"></label>
       <label>其他成本（万元）<input data-key="otherCost" type="number" value="0" step="1"></label>
 
-      <div class="section-title">市场边界条件</div>
-      <label>省份计算逻辑
+      <div class="section-title">经营参数</div>
+      <label>项目所在省市
         <select data-key="province">
           <option value="jiangsu" selected>江苏</option>
           <option value="zhejiang">浙江</option>
@@ -219,7 +219,7 @@
         <label>23-24<input data-key="hourShare23" type="number" value="3.512148" min="0" step="0.01"></label>
       </div>
 
-      <div class="section-title">成本模块</div>
+      <div class="section-title">土地租金</div>
       <label>土地首年成本（万元）<input data-key="firstLandCost" type="number" value="0" step="1"></label>
       <label>土地每隔几年上涨<input data-key="landIncreaseYears" type="number" value="3" step="1"></label>
       <label>每次上涨比例（%）<input data-key="landIncreaseRate" type="number" value="5" step="0.5"></label>
@@ -270,33 +270,33 @@
       </div>
 
       <div class="kpis">
-        <div class="kpi"><div class="label">建设总成本</div><div id="totalCost" class="value"></div><div class="note">万元，含基础、供电、光储充、休息区</div></div>
-        <div class="kpi"><div class="label">首年净现金流</div><div id="cashflowYear1" class="value"></div><div class="note">含服务费、品牌收入、租金、电费差额</div></div>
-        <div class="kpi"><div class="label">静态回本周期</div><div id="payback" class="value"></div><div class="note">按年度现金流累计插值</div></div>
-        <div class="kpi"><div class="label">首年光储增效</div><div id="energyGain" class="value"></div><div class="note">光伏增效 + 当前储能模式增效</div></div>
+        <div class="kpi"><div class="label">建设总成本</div><div id="totalCost" class="value"></div><div class="note">含土建、配电、光储充及配套</div></div>
+        <div class="kpi"><div class="label">首年净现金流</div><div id="cashflowYear1" class="value"></div><div class="note">已扣购电、租金、运维及税费</div></div>
+        <div class="kpi"><div class="label">静态回本周期</div><div id="payback" class="value"></div><div class="note">累计净现金流收回投资所需时间</div></div>
+        <div class="kpi"><div class="label">首年光储增效</div><div id="energyGain" class="value"></div><div class="note">光伏与所选储能策略的合计收益</div></div>
       </div>
 
       <div class="grid-2">
         <div class="panel content">
-          <h2>成本拆解</h2>
-          <table><thead><tr><th>项目</th><th>金额（万元）</th><th>逻辑</th></tr></thead><tbody id="costRows"></tbody></table>
+          <h2>建设成本明细</h2>
+          <table><thead><tr><th>项目</th><th>金额（万元）</th><th>计算依据</th></tr></thead><tbody id="costRows"></tbody></table>
         </div>
         <div class="panel content">
-          <h2>首年收益拆解</h2>
+          <h2>首年收支明细</h2>
           <table><thead><tr><th>项目</th><th>金额（万元）</th><th>说明</th></tr></thead><tbody id="profitRows"></tbody></table>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="panel content">
-          <h2>储能策略对照</h2>
+          <h2>储能策略对比</h2>
           <table><thead><tr><th>模式</th><th>首年增效</th><th>转移电量</th><th>循环率</th><th>说明</th></tr></thead><tbody id="storageCompareRows"></tbody></table>
           <h2 style="margin-top:18px;">敏感性测算</h2>
           <table><thead><tr><th>变量</th><th>变化</th><th>回本周期</th><th>首年净现金流</th></tr></thead><tbody id="sensitivityRows"></tbody></table>
         </div>
         <div class="panel content">
           <h2>电站运营成本</h2>
-          <table><thead><tr><th>项目</th><th>金额（万元/年）</th><th>Excel口径</th></tr></thead><tbody id="opRows"></tbody></table>
+          <table><thead><tr><th>项目</th><th>金额（万元/年）</th><th>计费依据</th></tr></thead><tbody id="opRows"></tbody></table>
         </div>
       </div>
 
@@ -317,14 +317,14 @@
       </div>
 
       <div class="panel content">
-        <h2>计算拆解</h2>
+        <h2>测算说明</h2>
         <div class="formula">
-          <div><span class="pill">省份逻辑</span> 八省分别采用对应测算表的逐月峰平谷时段和默认电价；切换省份会自动带入默认参数，仍可手动覆盖。</div>
-          <div><span class="pill">用电曲线</span> 可手动填写24个时段占比并直接参与光伏、储能和购电成本测算；合计不等于100%时自动等比例归一。</div>
-          <div><span class="pill">储能约束</span> 按逐小时电价、负荷和剩余电量测算购电节省。单台功率按125kW，变压器按功率因数1估算可用余量。</div>
-          <div><span class="pill">逐时调度</span> 理想模式每天最多两次等效循环，谷段优先，可按后续峰段缺口补平段电。实际模式只在当天首个谷段充电，优先在谷段结束前充足；后续一段峰时或尖峰放电，不在后续谷段补电。旧Excel规则仅作对照。</div>
-          <div><span class="pill">成本</span> 土地成本按首年成本、上涨周期和上涨比例逐年递增；年度运维成本按一个统一输入值等效应用到各年。</div>
-          <div><span class="pill">敏感性</span> 当前展示单枪日充电量、服务费、储能台数、峰谷价差、土地首年成本变化后，对回本周期和首年净现金流的影响。</div>
+          <div><span class="pill">分时电价</span> 各省按月份和时段计价。手动修改的电价优先。</div>
+          <div><span class="pill">充电分布</span> 24 小时占比合计不足或超过 100% 时，按比例折算。</div>
+          <div><span class="pill">储能功率</span> 单台按 125 kW 计算，充放电量受箱变余量、可用电量和车辆需求限制。</div>
+          <div><span class="pill">储能调度</span> 理想模式每天最多两次循环，可在平段补电。实际模式只在首个谷段充电，随后选一个峰段或尖峰段放电。</div>
+          <div><span class="pill">租金与运维</span> 租金按约定周期递增。运维费包括设备维护、人员、清分和保险等费用。</div>
+          <div><span class="pill">敏感性分析</span> 每次只改变一项参数，对比回本期和首年净现金流。</div>
         </div>
       </div>
     </section>
@@ -332,21 +332,22 @@
   </div>
 
   
-  <script src="settings.js"></script>
-<script src="legacy-export.js"></script>
-<script src="app.js?v=20261207-first-valley"></script>
-  <script src="pptxgen.bundle.js"></script>
-  <script src="ppt-dashboard.js?v=20261127-on-demand"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>管理员 · 分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261207-first-valley"></iframe></dialog><script src="admin-energy-client.js"></script>
+  <script src="site-fit.js?v=20261222-site-fit"></script>
+  <script src="settings.js?v=20261222-site-fit"></script>
+<script src="legacy-export.js?v=20261222-site-fit"></script>
+<script src="app.js?v=20261222-site-fit"></script>
+  <script src="pptxgen.bundle.js?v=20261222-site-fit"></script>
+  <script src="ppt-dashboard.js?v=20261222-site-fit"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261222-site-fit"></iframe></dialog><script src="admin-energy-client.js?v=20261222-site-fit"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
-  <div class="scenario-head"><h2 id="scenarioHeading">我的方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
-  <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为新方案</button></div>
+  <div class="scenario-head"><h2 id="scenarioHeading">方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
+  <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为</button></div>
   <p id="scenarioCurrent" class="muted"></p>
-  <div class="scenario-search"><select id="scenarioScope" aria-label="方案范围" hidden><option value="mine">我的方案</option><option value="all">全部账号方案（只读调用）</option></select><select id="scenarioProvince" aria-label="筛选省份"><option value="">全部省份</option></select><input id="scenarioSearch" type="search" placeholder="搜索项目名称或账号" aria-label="搜索项目名称或账号"><button type="button" id="scenarioReload">刷新</button></div>
+  <div class="scenario-search"><select id="scenarioScope" aria-label="方案范围" hidden><option value="mine">我的方案</option><option value="all">全部账号（只读）</option></select><select id="scenarioProvince" aria-label="筛选省份"><option value="">全部省份</option></select><input id="scenarioSearch" type="search" placeholder="搜索项目名称或账号" aria-label="搜索项目名称或账号"><button type="button" id="scenarioReload">刷新</button></div>
   <div id="scenarioStatus" role="status" aria-live="polite"></div>
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261207-storage-strategy"></script>
+<script src="scenarios-client.js?v=20261222-site-fit"></script>
 </body>
 </html>

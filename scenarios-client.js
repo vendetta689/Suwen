@@ -5,7 +5,7 @@
   const dirty=()=>baseline!==fingerprint(getInputs());
   const foreign=item=>item?.user_id&&item.user_id!==activeProfile?.user_id;
   const scope=()=>activeProfile?.role==='admin'&&el('scenarioScope').value==='all'?{scope:'all'}:{};
-  function current(){el('scenarioCurrent').textContent=selected?`当前方案：${selected.name}${foreign(selected)?' · 来自其他账号，保存将创建我的副本':''}${dirty()?' · 有未保存修改':''}`:'当前为未保存方案';}
+  function current(){el('scenarioCurrent').textContent=selected?`当前方案：${selected.name}${foreign(selected)?' · 来自其他账号，保存将创建我的副本':''}${dirty()?' · 修改未保存':''}`:'当前方案尚未保存';}
   function reset(){epoch++;selected=null;items=[];baseline=fingerprint(getInputs());el('scenarioName').value='';el('scenarioScope').value='mine';el('scenarioSearch').value='';el('scenarioProvince').replaceChildren(new Option('全部省份',''));for(const [key,name] of Object.entries(PROVINCE_NAMES))if(Object.hasOwn(PROVINCE_CONFIGS,key))el('scenarioProvince').add(new Option(name,key));el('scenarioRows').replaceChildren();if(dialog.open)dialog.close();}
   document.addEventListener('suwen-session',reset);
   document.addEventListener('suwen-before-logout',e=>{if(dirty()&&!confirm('当前参数尚未保存，确认退出登录？'))e.preventDefault();});

@@ -35,6 +35,30 @@ const chargingOnlyModel=(report,area,year=1)=>{
   return {fixed,civil,other,invest,payback,rows:years,rentTotal:years.reduce((sum,y)=>sum+y.rent,0)};
  }
  const full=scenario(1),compact=scenario(share);
+ // Use the same first crossing and fractional-year convention as the main report.
+ let target85=null;
+ if(full.rows.length>=9){
+  const achieved=full.payback!==null&&full.payback<=8.5;
+  const gap=achieved?0:Math.max(0,-full.rows[7].cumulative-full.rows[8].net/2);
+  target85={gap,annual:gap/8.5};
+ }
+ // Close the cumulative cash gap at the compact plan's fractional payback date.
+ const years=compact.payback,investGap=full.invest-compact.invest;
+ let parity=null;
+ if(years>0){
+  let rent=0,ops=0;
+  full.rows.forEach((row,i)=>{
+   const weight=Math.min(1,Math.max(0,years-i));
+   rent+=(row.rent-compact.rows[i].rent)*weight;
+   ops+=(row.ops-compact.rows[i].ops)*weight;
+  });
+  const gap=Math.max(0,investGap+rent+ops);
+  parity={years,rent,ops,gap,annual:gap/years};
+ }
+ // Year-eight cash balance is linear in site area with proportional rent and insurance.
+ const variableInvestment=costs.civil+otherInvest;
+ const variable8=full.rows.slice(0,8).reduce((sum,y,i)=>sum+y.rent+(rows[i].opBreakdown?.propertyInsurance===undefined?0:variableInvestment/1000),variableInvestment);
+ const limit8=full.rows.length>=8&&variable8>0?x.siteArea*(1+full.rows[7].cumulative/variable8):null;
  const index=Math.min(rows.length,Math.max(1,Math.floor(year)||1))-1;
  const selected=compact.rows[index],daily={};
  for(const key of ['service','pv','storage','loss','power','gross','rent','ops','tax','brand','carLife','actual'])daily[key]=selected[key]*10000/365;
@@ -43,11 +67,11 @@ const chargingOnlyModel=(report,area,year=1)=>{
  daily.kwh=rows[index].annualLoad/365;
  daily.unitFee=x.serviceFee;
  return {area,areaOther:x.siteArea-area,areaPerSpace:area/guns,share,guns,full,compact,daily,projectInvest:costs.total,investGap:costs.total-compact.invest,otherInvest,
-  civilSaved:full.civil-compact.civil,rentSaved:full.rows[0].rent-compact.rows[0].rent};
+  limit8,parity,target85,civilSaved:full.civil-compact.civil,rentSaved:full.rows[0].rent-compact.rows[0].rent};
 };
 
 (()=>{
- let latest,dialog,areaInput,unitInput,yearInput,body,areaSource='total';
+ let latest,dialog,areaInput,unitInput,yearInput,body,fit,areaSource='total';
  const num=(v,d=0)=>new Intl.NumberFormat('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
  const pay=o=>o.payback===null?'未回本':num(o.payback,2)+' 年';
  const yuan=(v,d=0)=>num(v,d)+' 元';
@@ -91,12 +115,17 @@ const chargingOnlyModel=(report,area,year=1)=>{
    @media(max-width:690px){.cc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-pay,.cc-gun{grid-column:1/-1}}
    @media(max-width:520px){.cc-header,.cc-main{padding-left:12px;padding-right:12px}.cc-cell{padding:9px}.cc-cell strong{font-size:18px}.cc-pay strong,.cc-gun strong{font-size:22px}.cc-legend{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-legend > div:last-child{grid-column:1/-1;text-align:left}}
    </style>
-   <header class="cc-header"><h2 id="cc-title">充电逻辑比选</h2><label class="cc-year">日指标年份<select id="cc-year"></select></label><form method="dialog"><button type="submit" aria-label="关闭充电逻辑比选">×</button></form></header>
+   <header class="cc-header"><h2 id="cc-title">充电逻辑比选</h2><label class="cc-year">测算年份<select id="cc-year"></select></label><form method="dialog"><button type="submit" aria-label="关闭充电逻辑比选">×</button></form></header>
    <div class="cc-main"><div class="cc-areahead"><h3>场地面积拆分</h3><label class="cc-unit">单车位面积（㎡/位） <input id="cc-unit" type="number" min="0" step="any" inputmode="decimal" title="按一枪一位折算"></label><label>充电区面积（㎡） <input id="cc-area" type="number" min="0" step="any" inputmode="decimal"></label></div>
    <div id="cc-body" aria-live="polite"></div></div>`;
   document.getElementById('appShell').append(dialog);
   areaInput=dialog.querySelector('#cc-area');unitInput=dialog.querySelector('#cc-unit');body=dialog.querySelector('#cc-body');
   yearInput=dialog.querySelector('#cc-year');
+  if(window.siteFit){
+   areaInput.previousSibling.textContent='经济面积（㎡） ';
+   unitInput.previousSibling.textContent='单枪综合面积（㎡/枪） ';
+   fit=window.siteFit(dialog,paint);
+  }
   latest.rows.forEach((_,i)=>yearInput.add(new Option('第 '+(i+1)+' 年',i+1)));
   yearInput.addEventListener('change',paint);
   areaInput.addEventListener('input',()=>{areaSource='total';paint()});
@@ -109,14 +138,22 @@ const chargingOnlyModel=(report,area,year=1)=>{
  function paint(){
   const total=latest.x.siteArea;
   const guns=latest.x.fastGuns+latest.x.slowGuns;
+  const benchmark=fit?.prepare(latest.x);
+  if(benchmark?.auto)areaSource='total';
   const sourceInput=areaSource==='unit'?unitInput:areaInput;
   const linked=deriveChargingArea(areaSource,sourceInput.valueAsNumber,guns);
   const area=linked?.area;
   if(areaSource==='unit')areaInput.value=Number.isFinite(area)?area:'';
-  else unitInput.value=linked?Number(linked.unit.toPrecision(8)):'';
-  areaInput.max=total;
+  else unitInput.value=linked?Number(fit?linked.unit.toFixed(2):linked.unit.toPrecision(8)):'';
+  if(!fit)areaInput.max=total;
   const r=chargingOnlyModel(latest,area,Number(yearInput.value));
-  if(!r){body.innerHTML='<p class="cc-warn">'+(latest.x.fastGuns+latest.x.slowGuns<=0?'请先在原页面填写充电枪数。':total<=0?'请先在原页面填写计租总面积。':'充电区面积应大于 0，且不超过计租总面积 '+sqm(total)+'。')+'</p>';return;}
+  if(fit&&guns>0&&total>0&&area>total){
+   const actual=chargingOnlyModel(latest,total,Number(yearInput.value));
+   fit.paint(benchmark.info,latest.x,area,null,actual.target85);
+   body.innerHTML='<div class="cc-grid">'+kpi('实际项目总投入',wan(actual.projectInvest))+kpi('实际项目回本',pay(actual.full))+kpi('实际首年租金',wan(actual.full.rows[0].rent))+kpi('单枪实际毛利',yuan(actual.daily.actualPerGun,2))+'</div>';return;
+  }
+  fit?.paint(benchmark.info,latest.x,area,r,r?.target85);
+  if(!r){body.innerHTML='<p class="cc-warn">'+(guns<=0?'请先在原页面填写充电枪数。':total<=0?'请先在原页面填写计租总面积。':fit?'请输入大于零的有效面积。':'充电区面积应大于 0，且不超过计租总面积 '+sqm(total)+'。')+'</p>';return;}
   const {daily:d,compact,full}=r;
   const pct=num(r.share*100,1),otherPct=num((1-r.share)*100,1);
   const areaLabel=`充电区 ${sqm(area)}，非充电区 ${sqm(r.areaOther)}`;
@@ -138,12 +175,13 @@ const chargingOnlyModel=(report,area,year=1)=>{
    ['全站首年租金',wan(full.rows[0].rent),'<small>测算期累计：'+wan(full.rentTotal)+'</small>'],true)}</div></article>`;
   const service=`<div class="cc-break"><div>日充电量 <span>${num(d.kwh)} 度</span></div><div>单度服务费 <span>${new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:4}).format(d.unitFee)} 元/度</span></div></div>`;
   const deductions=`<div class="cc-break"><div>加：品牌收入 <span>${yuan(d.brand)}</span></div><div>加：车生活收入 <span>${yuan(d.carLife)}</span></div><div>减：租金 <span>${yuan(d.rent)}</span></div><div>减：运维 <span>${yuan(d.ops)}</span></div><div>减：税费 <span>${yuan(d.tax)}</span></div></div>`;
-  body.innerHTML=areaFacts+`<div class="cc-grid">${compare}
-   ${pair('单枪日毛利',['单枪运营毛利',yuan(d.perGun,2),'<small>元/枪/日 · 服务费＋电费收益</small>'],['单枪实际毛利',yuan(d.actualPerGun,2),'<small>元/枪/日 · 含品牌与车生活，扣租金、运维、税费</small>'],'cc-gun')}
+  const finance=`<div class="cc-grid">${compare}
+   ${pair('单枪日毛利',['单枪运营毛利',yuan(d.perGun,2),'<small>每枪每天 · 服务费及电费收益</small>'],['单枪实际毛利',yuan(d.actualPerGun,2),'<small>每枪每天 · 含配套收入，已扣租金、运维和税费</small>'],'cc-gun')}
    ${kpi('每日服务费收入',yuan(d.service),service)}
    ${kpi('每日电费收益',yuan(d.power),fees,'cc-energy')}
    ${kpi('每日场站运营毛利',yuan(d.gross),'<small>服务费 ＋ 电费收益</small>')}
    ${kpi('每日场站实际毛利',yuan(d.actual),deductions,'cc-actual')}${rent}</div>`;
+  body.innerHTML=fit?finance.replaceAll('非充电区土建','超出部分土建').replaceAll('充电区','经济方案').replace('全面积回本（同口径）','实际方案回本')+'<div class="sf-reference">经济方案土建 '+wan(compact.civil)+' · 实际土建 '+wan(full.civil)+' ｜ 日毛利按经济方案计算。租金、其他成本按面积分摊，品牌和车生活收入不变。</div>':areaFacts+finance;
  }
  window.paintChargingOnly=report=>{
   latest=report;
@@ -368,7 +406,7 @@ function initHourShareGroups(){
       document.getElementById("payback").textContent = r.payback ? `${fmt(r.payback, 2)} 年` : "未回本";
       document.getElementById("energyGain").textContent = `${wan(first.totalGain)} 万`;
 
-      const costRows = [["基础设施", r.costs.civil, "场地面积 × 单价"], ["箱变", r.costs.transformer, "变压器功率 × 单价"], ["外线工程", r.costs.grid, "场地配置输入"], ["光伏系统", r.costs.pv, "光伏功率 × 单价"], ["钢结构", r.costs.steel, "光伏面积 × 单价"], ["储能系统", r.costs.battery, "容量 × 台数 × 单价"], ["充电枪", r.costs.guns, "枪数 × 综合单价"], ["休息区", r.costs.lounge, "面积 × 单价"], ["其他成本", r.costs.other, "场地配置输入"], ["合计", r.costs.total, ""]];
+      const costRows = [["基础设施", r.costs.civil, "场地面积 × 单价"], ["箱变", r.costs.transformer, "箱变容量 × 单价"], ["外线工程", r.costs.grid, "场地配置输入"], ["光伏系统", r.costs.pv, "光伏功率 × 单价"], ["钢结构", r.costs.steel, "光伏面积 × 单价"], ["储能系统", r.costs.battery, "容量 × 台数 × 单价"], ["充电枪", r.costs.guns, "枪数 × 综合单价"], ["休息区", r.costs.lounge, "面积 × 单价"], ["其他成本", r.costs.other, "场地配置输入"], ["合计", r.costs.total, ""]];
       document.getElementById("costRows").innerHTML = costRows.map(([name, value, logic]) => `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td class="muted">${logic}</td></tr>`).join("");
 
       const op = first.opBreakdown;
@@ -396,13 +434,13 @@ function initHourShareGroups(){
       ];
       document.getElementById("opRows").innerHTML = opRows.map(([name, value, note]) => `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td class="muted">${note}</td></tr>`).join("");
 
-      const profitRows = [["电费收入", first.electricityIncome, "无光储购电量 × 分时电价 / 损耗"], ["实际购电成本", -first.storageCost, "光伏+储能后实际购电成本"], ["服务费收入", first.serviceIncome, "年充电量 × 服务费"], ["品牌收入", first.brand, "按所选省份现金流表年限计入"], ["车生活收入", first.carLife, "按年计入其他经营收入"], ["光伏增效", first.pvGain, "按Excel逐小时光伏后购电成本差额"], ["储能增效", first.storageGain, "按省份逐月时段与两充两放规则模拟"], ["土地成本", -first.landCost, "首年成本，按周期涨幅递增"], ["运维成本", -first.ops, "按年度运维成本输入"], ["设备更换成本", -first.replacementCost, "充电枪5年、储能10年更换"], ["增值税及附加税", -first.tax, "(电费收入 + 服务费收入 - 实际购电成本) / 1.13 × 13% × 1.12"], ["首年净现金流", first.net, "收入 - 电费成本 - 土地 - 运维 - 更换 - 税费"]];
+      const profitRows = [["电费收入", first.electricityIncome, "各时段充电量 × 对应电价"], ["实际购电成本", -first.storageCost, "光伏+储能后实际购电成本"], ["服务费收入", first.serviceIncome, "年充电量 × 服务费"], ["品牌收入", first.brand, "第 2 至 7 年计入"], ["车生活收入", first.carLife, "按年计入其他经营收入"], ["光伏增效", first.pvGain, "节省的购电费与余电上网收入"], ["储能增效", first.storageGain, "放电节省的电费减去充电成本"], ["土地成本", -first.landCost, "首年成本，按周期涨幅递增"], ["运维成本", -first.ops, "按运维明细合计"], ["设备更换成本", -first.replacementCost, "按设备更换周期计入"], ["增值税及附加税", -first.tax, "(电费收入 + 服务费收入 - 实际购电成本) / 1.13 × 13% × 1.12"], ["首年净现金流", first.net, "收入 - 电费成本 - 土地 - 运维 - 更换 - 税费"]];
       document.getElementById("profitRows").innerHTML = profitRows.map(([name, value, note]) => `<tr><td>${name}</td><td class="${value >= 0 ? "positive" : "negative"}">${wan(value)}</td><td class="muted">${note}</td></tr>`).join("");
 
       const storageCycleRate = shiftedKwh => shiftedKwh / Math.max(first.storageCycleKwh * 365, 1);
       document.getElementById("storageCompareRows").innerHTML = [
-        [r.x.storageStrategy==="practical"?"实际运营（用于测算）":"理想调度（用于测算）", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"只在当天首个谷段充电；后续一次峰时或尖峰放电":"谷段优先，允许平段补电；最多两次等效循环"],
-        ["旧Excel固定规则（仅对照）", first.autoStorageGain, first.autoShiftedKwh, "保留旧模板固定充放电安排，不计入当前现金流"]
+        [r.x.storageStrategy==="practical"?"实际运营":"理想调度", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"只在当天首个谷段充电；后续一次峰时或尖峰放电":"谷段优先，允许平段补电；最多两次等效循环"],
+        ["原表策略", first.autoStorageGain, first.autoShiftedKwh, "仅供对比，不计入净现金流"]
       ].map(([name, gain, shift, note]) => `<tr><td>${name}</td><td>${wan(gain)}</td><td>${fmt(shift / 10000, 1)} 万kWh</td><td>${fmt(storageCycleRate(shift) * 100, 1)}%</td><td class="muted">${note}</td></tr>`).join("");
 
       document.getElementById("energyRows").innerHTML = [["光伏发电量（万kWh）", first.annualPv / 10000, r.rows.reduce((s, y) => s + y.annualPv, 0) / 10000], ["光伏自用电量（万kWh）", first.selfUse / 10000, r.rows.reduce((s, y) => s + y.selfUse, 0) / 10000], ["余电上网（万kWh）", first.exportKwh / 10000, r.rows.reduce((s, y) => s + y.exportKwh, 0) / 10000], ["储能转移电量（万kWh）", first.shiftedKwh / 10000, r.rows.reduce((s, y) => s + y.shiftedKwh, 0) / 10000], ["光伏增效（万元）", first.pvGain, r.pvGainTotal], ["储能增效（万元）", first.storageGain, r.storageGainTotal]].map(([name, y1, total]) => `<tr><td>${name}</td><td>${fmt(y1, 1)}</td><td>${fmt(total, 1)}</td></tr>`).join("");

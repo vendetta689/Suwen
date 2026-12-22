@@ -12,7 +12,7 @@ function rect(x,y,w,h,fill='#FFFFFF',stroke='#E1E7ED',round=true){if(compact){y=
 function text(v,x,y,w,h,size=17,fill=ink,bold=false,align='left'){if(compact){y=214+(y-214)*.86;h*=.86;}s.addText(String(v),{x:x/120,y:y/120,w:w/120,h:h/120,fontFace:'Microsoft YaHei',fontSize:size*.75,color:color(fill),bold,align,margin:0,breakLine:false,fit:'shrink',valign:'mid'});}
 function curve(points,fill){for(let j=1;j<points.length;j++){const [x1,y1]=points[j-1],[x2,y2]=points[j];s.addShape(ppt.ShapeType.line,{x:(gx+x1)/120,y:(gy+Math.min(y1,y2))/120,w:Math.max(x2-x1,.0001)/120,h:Math.abs(y2-y1)/120,flipV:y2<y1,line:{color:color(fill),width:1.1,beginArrowType:'none',endArrowType:'none'}});}}
 function rows(items,x,y,w,gap=28,size=16){items.forEach(([a,b,red],i)=>{text(a,x,y+i*gap,w*.45,gap-3,size,red?'#D53434':muted);text(b,x+w*.45,y+i*gap,w*.55,gap-3,size,red?'#D53434':ink,true,'right');});}
-rect(0,0,1600,9,orange,orange,false);text('光储充 · 场站投资测算',38,27,900,45,30,ink,true);text(province+' | '+new Date().toLocaleDateString('zh-CN')+' | 首年口径',1050,37,510,24,16,muted,false,'right');
+rect(0,0,1600,9,orange,orange,false);text('光储充场站投资测算',38,27,900,45,30,ink,true);text(province+' | '+new Date().toLocaleDateString('zh-CN')+' | 首年测算',1050,37,510,24,16,muted,false,'right');
 const metrics=[['静态回本周期',n(r.payback,2)+' 年'],['首年净现金流',n(y.net)+' 万元'],['总建设成本',n(r.costs.total)+' 万元'],['首年光储增效',n(y.pvGain+y.storageGain)+' 万元'],['品牌年收入',n(x.brandIncome)+' 万元']];
 metrics.forEach(([a,b],i)=>{const xx=38+i*308;rect(xx,92,292,105);if(i===4){
  text(a,xx+14,105,132,22,13,muted);text(b,xx+14,134,132,31,23,ink,true);
@@ -20,17 +20,17 @@ metrics.forEach(([a,b],i)=>{const xx=38+i*308;rect(xx,92,292,105);if(i===4){
  text('品牌收入覆盖率',xx+18,178,130,16,12,muted);text(y.landCost>0?n(x.brandIncome/y.landCost*100)+'%':'不适用（土地为0）',xx+143,178,130,16,12,y.landCost>0?'#138C70':muted,true,'right');
 }else{text(a,xx+18,105,260,26,17,muted);text(b,xx+18,140,265,38,27,i===0?orange:ink,true);}});
 compact=true;
-rect(38,214,795,435);text('建设成本全项拆解',60,230,560,30,22,ink,true);text('金额：万元',650,236,158,22,14,muted,false,'right');
+rect(38,214,795,435);text('建设成本明细',60,230,560,30,22,ink,true);text('金额：万元',650,236,158,22,14,muted,false,'right');
 const costData=[
  ['基础设施',n(x.siteArea,0)+' ㎡','',n(r.costs.civil)],
  ['箱变',n(x.transformerKva,0)+' kVA','450 元/kVA',n(r.costs.transformer)],
- ['外线工程','按场地配置输入','—',n(r.costs.grid)],
+ ['外线工程','按项目预算','—',n(r.costs.grid)],
  ['光伏系统',n(x.pvKw,0)+' kW','1,910 元/kW',n(r.costs.pv)],
  ['钢结构',n(x.pvArea,0)+' ㎡','566 元/㎡',n(r.costs.steel)],
  ['储能系统',`${x.batteryUnits}台 × ${x.batteryKwh}kWh`,'680 元/kWh',n(r.costs.battery)],
  ['充电枪',`${x.fastGuns+x.slowGuns} 把`,'1.9 万元/把',n(r.costs.guns)],
  ['休息区',n(x.loungeArea,0)+' ㎡','5,500 元/㎡',n(r.costs.lounge)],
- ['其他成本','按场地配置输入','—',n(r.costs.other)],
+ ['其他成本','按项目预算','—',n(r.costs.other)],
  ['总建设成本','','',n(r.costs.total)]
 ];
 const values=[['项目','配置 / 计价基数','投资金额'],...costData.map(([item,base,unit,amount])=>[item,base,amount])];
@@ -58,7 +58,7 @@ for(const tick of [0,5,10,15])if(tick<max*100)text(tick+'%',44,gy+gh-tick/100/ma
 text('变量',872,686,176,19,12,muted);text('变化',1045,686,135,19,12,muted);text('回本年限',1184,686,135,19,12,muted,false,'right');text('首年净现金流',1332,686,204,19,12,muted,false,'right');
 const sensitivityLabels=[['单枪日充电量','−10%'],['单枪日充电量','+10%'],['服务费','−0.10元'],['服务费','+0.10元'],['储能台数','−2台'],['储能台数','+2台'],['峰谷价差','扩大20%'],['土地首年成本','+20万元']];
 report.sensitivity.forEach((a,i)=>{const yy=708+i*16.5;rect(868,yy,672,16.5,i%2?'#FFFFFF':'#F5F7FA','#F5F7FA',false);text(sensitivityLabels[i][0],872,yy,176,16,12,ink);text(sensitivityLabels[i][1],1045,yy,135,16,12,muted);if(!a){text('未测算',1184,yy,135,16,12,muted,false,'right');text('未测算',1332,yy,204,16,12,muted,false,'right');return;}text(a.payback===null?'未回本':n(a.payback,2)+' 年',1184,yy,135,16,12,ink,true,'right');text(n(a.rows[0].net)+' 万元',1332,yy,204,16,12,a.rows[0].net>=y.net?'#138C70':'#B04D42',true,'right');});
-text('品牌收入按第2–7年计入；敏感性分析每次仅改变一个变量。建设成本不含年度租金、运维成本。',42,863,1510,21,13,muted);
+text('品牌收入计入第 2 至 7 年。建设投资不含租金和运维费。敏感性分析每次只改变一项参数。',42,863,1510,21,13,muted);
 
 await ppt.writeFile({fileName:'场站投资测算看板-'+province+'.pptx'});
 }catch(error){console.error(error);alert('导出PPT失败：'+(error.message||error));}finally{button.disabled=!serverReport;}});})();
