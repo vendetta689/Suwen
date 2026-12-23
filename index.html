@@ -182,7 +182,8 @@
         <button id="resetHourSharesBtn" type="button">恢复本省默认</button>
       </div>
       <div class="hour-band-panel" role="group" aria-label="按电价时段汇总充电比例">
-  <div class="hour-band-header"><strong>分时占比</strong><label for="hourBandMonth">参考月份 <select id="hourBandMonth" title="仅用于归类和分摊；全年测算仍按实际月份时段"></select></label></div>
+  <div class="hour-band-header"><strong>分时占比</strong><label for="hourBandMonth">查看月份 <select id="hourBandMonth"></select></label></div>
+  <div class="muted" id="loadSource" aria-live="polite"></div>
   <div class="hour-share-grid hour-band-fields">
     <label>谷（含深谷，%）<input data-hour-band="valley" type="number" min="0" max="100" step="any" disabled></label>
     <label>平（%）<input data-hour-band="flat" type="number" min="0" max="100" step="any" disabled></label>
@@ -335,7 +336,7 @@
   <script src="site-fit.js?v=20261222-site-fit"></script>
   <script src="settings.js?v=20261222-site-fit"></script>
 <script src="legacy-export.js?v=20261222-site-fit"></script>
-<script src="app.js?v=20261222-margin100"></script>
+<script src="app.js?v=20261223-monthly"></script>
   <script src="pptxgen.bundle.js?v=20261222-site-fit"></script>
   <script src="ppt-dashboard.js?v=20261222-site-fit"></script>
 <dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261222-site-fit"></iframe></dialog><script src="admin-energy-client.js?v=20261222-site-fit"></script>
@@ -348,6 +349,6 @@
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261222-site-fit"></script>
+<script src="scenarios-client.js?v=20261223-monthly"></script>
 </body>
 </html>

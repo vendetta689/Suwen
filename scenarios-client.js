@@ -32,6 +32,8 @@
     const strategy=document.querySelector('select[data-key="storageStrategy"]');
     if(strategy)strategy.value=scenario.input.storageStrategy??'ideal';
     for(const field of document.querySelectorAll('input[data-key]'))if(Object.hasOwn(scenario.input,field.dataset.key))field.value=scenario.input[field.dataset.key];
+    monthlyActive=scenario.input.monthlyLoad===1;
+    if(monthlyActive)resetHourShares(false);
     selected=scenario;el('scenarioName').value=scenario.name;baseline=fingerprint(getInputs());updateHourShareStatus();
     await refreshReport();if(live()){el('scenarioStatus').textContent='方案已调用';dialog.close();}
   });}

@@ -282,7 +282,7 @@ const PROVINCE_CONFIGS={};
     function getInputs() {
       const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].map(input => [input.dataset.key, Number(input.value) || 0]));
       const selects = Object.fromEntries([...document.querySelectorAll("select[data-key]")].map(select => [select.dataset.key, select.value]));
-      return { ...MODEL_DEFAULTS, ...inputs, ...selects };
+      return { ...MODEL_DEFAULTS, ...inputs, ...selects, ...(monthlyActive?{monthlyLoad:1}:{}) };
     }
 
 
@@ -314,7 +314,9 @@ const PROVINCE_CONFIGS={};
 
     function resetHourShares(shouldRender = true) {
       const province = document.querySelector('select[data-key="province"]')?.value || "jiangsu";
-      const defaults = (PROVINCE_CONFIGS[province] || PROVINCE_CONFIGS.jiangsu).hourShares;
+      const cfg=PROVINCE_CONFIGS[province] || PROVINCE_CONFIGS.jiangsu;
+      monthlyActive=!!cfg.monthly;
+      const defaults=cfg.monthly?.[Number(document.getElementById("hourBandMonth").value)]||cfg.hourShares;
       HOUR_SHARE_KEYS.forEach((key, index) => {
         const input = document.querySelector(`input[data-key="${key}"]`);
         if (input) input.value = Number(defaults[index] || 0).toFixed(6);
@@ -408,6 +410,7 @@ const hourShareGroups=(()=>{
   return {summarize,spread};
 })();
 
+let monthlyActive=false;
 function initHourShareGroups(){
   const month=document.getElementById('hourBandMonth');
   const apply=document.getElementById('applyHourBands');
@@ -423,6 +426,10 @@ function initHourShareGroups(){
   }
   function sync(){
     const inputs=getInputs();
+    const source=PROVINCE_CONFIGS[inputs.province]?.sampleTypes?.[Number(month.value)];
+    const ref=['anhui','sichuan'].includes(inputs.province)?'江苏参考 · ':'';
+    document.getElementById('loadSource').textContent=monthlyActive?
+      '逐月默认 · '+ref+source+'（手动修改后全年通用）':'手动比例 · 全年通用';
     types=matrices.get(inputs.province)?.[Number(month.value)];
     const key=types?JSON.stringify([inputs.province,month.value,hourly.map(field=>field.value)]):null;
     if(key!==null&&key===signature)return;
@@ -438,18 +445,23 @@ function initHourShareGroups(){
     else{message.classList.remove('warn');message.textContent='等待本省时段数据';}
   }
   for(let i=0;i<12;i++)month.add(new Option(`${i+1}月`,String(i)));
-  month.addEventListener('change',sync);
+  month.addEventListener('change',()=>{
+    if(monthlyActive)resetHourShares(true);
+    else sync();
+  });
+  for(const field of hourly)field.addEventListener('input',()=>{monthlyActive=false;},true);
   fields.forEach(field=>field.addEventListener('input',showTotal));
   apply.addEventListener('click',()=>{
     if(!types)return;
     let values;
     try{values=hourShareGroups.spread(types,fields.map(field=>field.valueAsNumber));}
     catch(error){message.textContent=error.message;message.classList.add('warn');return;}
+    monthlyActive=false;
     hourly.forEach((field,h)=>{field.value=String(values[h]);});
     signature=null;
     render();
   });
-  document.addEventListener('suwen-session',()=>{matrices.clear();month.value='0';sync();});
+  document.addEventListener('suwen-session',()=>{matrices.clear();month.value='0';resetHourShares(false);sync();});
   sync();
   return {sync,receive(province,matrix){if(matrix)matrices.set(province,matrix);sync();}};
 }
