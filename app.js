@@ -289,7 +289,7 @@ const PROVINCE_CONFIGS={};
 
 
     function getInputs() {
-      const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].map(input => [input.dataset.key, Number(input.value) || 0]));
+      const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].filter(input=>!input.dataset.key.startsWith("vatRentYear")||input.value!=="").map(input => [input.dataset.key, Number(input.value) || 0]));
       const selects = Object.fromEntries([...document.querySelectorAll("select[data-key]")].map(select => [select.dataset.key, select.value]));
       return { ...MODEL_DEFAULTS, ...inputs, ...selects, ...(monthlyActive?{monthlyLoad:1}:{}) };
     }
@@ -360,6 +360,66 @@ const PROVINCE_CONFIGS={};
         if (input) input.value = value;
       });
       resetHourShares(false);
+    }
+
+    function drawCashCurve(r,events) {
+      const chart=document.getElementById("cashCurve"),ctx=chart.getContext("2d");
+      const series=[-r.costs.total,...r.rows.slice(0,20).map(row=>row.cumulative)];
+      const lo=Math.min(0,...series),hi=Math.max(0,...series);
+      const unit=Math.pow(10,Math.floor(Math.log10(Math.max(1,hi-lo)/4)));
+      const tick=Math.ceil(Math.max(1,hi-lo)/4/unit)*unit;
+      const bottom=Math.floor(lo/tick)*tick,top=Math.ceil(hi/tick)*tick||tick;
+      const x=i=>92+i*43.5,y=v=>244-(v-bottom)/(top-bottom)*188,zero=y(0);
+      ctx.setTransform(2,0,0,2,0,0);
+      ctx.fillStyle="#fff";ctx.fillRect(0,0,1000,288);
+      function label(text,a,b,color,align="left",bold=false){
+        ctx.fillStyle=color;ctx.textAlign=align;ctx.font=(bold?"600 ":"")+"14px Microsoft YaHei, sans-serif";
+        ctx.fillText(text,a,b);
+      }
+      function line(a,b,c,d,color,width=1){
+        ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+      }
+      function dot(a,b,color,size){
+        ctx.beginPath();ctx.arc(a,b,size,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+      }
+      label("累计净现金流（万元）",12,23,"#203451","left",true);
+      label("第 20 年末  "+fmt(series[20],2)+" 万元",962,23,"#203451","right",true);
+      const blue="#325f9c",orange="#bf480d",red="#b53d36";
+      for(let k=bottom;k<=top+tick*.001;k+=tick){
+        line(x(0),y(k),x(20),y(k),"#e5eaf0");
+        label(fmt(k,0),80,y(k)+5,"#53657a","right");
+      }
+      for(let i=0;i<=20;i++)label(i?String(i):"建设期",x(i),270,"#53657a","center");
+      for(const [start,end,color] of [[56,zero,blue],[zero,244,orange]]){
+        ctx.save();ctx.beginPath();ctx.rect(0,start,1000,end-start);ctx.clip();
+        ctx.beginPath();ctx.moveTo(x(0),zero);
+        series.forEach((v,i)=>ctx.lineTo(x(i),y(v)));
+        ctx.lineTo(x(20),zero);ctx.fillStyle=color+"15";ctx.fill();
+        for(let i=1;i<series.length;i++)line(x(i-1),y(series[i-1]),x(i),y(series[i]),color,3);
+        ctx.restore();
+      }
+      ctx.setLineDash([5,4]);line(x(0),zero,x(20),zero,"#667991",1.5);ctx.setLineDash([]);
+      series.forEach((v,i)=>dot(x(i),y(v),v<0?orange:blue,3));
+      let last=-200,lane=0;
+      for(const [year,event] of events){
+        if(year>20)break;
+        const a=x(event.negative?year:year-1-series[year-1]/r.rows[year-1].net);
+        const b=event.negative?y(series[year]):zero;
+        const color=event.negative?red:blue;
+        if(event.negative){
+          ctx.beginPath();ctx.moveTo(a,b+3);ctx.lineTo(a-7,b+15);ctx.lineTo(a+7,b+15);
+          ctx.closePath();ctx.fillStyle=red;ctx.fill();
+        }else{
+          dot(a,b,"#fff",6);dot(a,b,color,4.5);
+        }
+        const mid=Math.min(905,Math.max(160,a));
+        lane=mid-last<160?(lane+1)%3:0;last=mid;
+        const ty=event.negative?(zero<145?63:224):(zero<145?181+lane*24:62+lane*24);
+        const caption=event.negative?"第 "+year+" 年转负":event.name+" "+event.when;
+        line(a,b+(ty>b?6:-6),mid,ty,color+"88");
+        ctx.fillStyle="#ffffff";ctx.fillRect(mid-75,ty-12,150,22);
+        label(caption,mid,ty+5,color,"center",true);
+      }
     }
 
 
@@ -487,9 +547,10 @@ function initHourShareGroups(){
       document.getElementById("energyGain").textContent = `${wan(first.totalGain)} 万`;
 
       const costRows = [["基础设施", r.costs.civil, "场地面积 × 单价"], ["箱变", r.costs.transformer, "箱变容量 × 单价"], ["外线工程", r.costs.grid, "场地配置输入"], ["光伏系统", r.costs.pv, "光伏功率 × 单价"], ["钢结构", r.costs.steel, "光伏面积 × 单价"], ["储能系统", r.costs.battery, "容量 × 台数 × 单价"], ["充电枪", r.costs.guns, "枪数 × 综合单价"], ["休息区", r.costs.lounge, "面积 × 单价"], ["其他成本", r.costs.other, "场地配置输入"], ["合计", r.costs.total, ""]];
-      const worksItems = new Set(["基础设施","外线工程","钢结构","休息区"]);
+      const worksItems = new Set(["基础设施","钢结构","休息区"]);
       document.getElementById("costRows").innerHTML = costRows.map(([name, value, logic]) => {
-        const rate = name==="合计" ? "" : name==="其他成本" || r.x.vatMode!=="credit" ? "未计入" :
+        const rate = name==="合计" ? "" : name==="其他成本" ? "未计入" :
+          name==="外线工程" ? r.x.vatGrid+"%（取票 "+r.x.vatGridEligible+"%）" :
           (worksItems.has(name)?r.x.vatWorks:r.x.vatEquipment)+"%";
         return `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td>${rate}</td><td class="muted">${logic}</td></tr>`;
       }).join("");
@@ -519,7 +580,7 @@ function initHourShareGroups(){
       ];
       document.getElementById("opRows").innerHTML = opRows.map(([name, value, note]) => `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td class="muted">${note}</td></tr>`).join("");
 
-      const profitRows = [["电费收入", first.electricityIncome, "各时段充电量 × 对应电价"], ["实际购电成本", -first.storageCost, "光伏+储能后实际购电成本"], ["服务费收入", first.serviceIncome, "年充电量 × 服务费"], ["品牌收入", first.brand, "第 2 至 7 年计入"], ["车生活收入", first.carLife, "按年计入其他经营收入"], ["光伏增效", first.pvGain, "节省的购电费与余电上网收入"], ["储能增效", first.storageGain, "放电节省的电费减去充电成本"], ["土地成本", -first.landCost, "首年成本，按周期涨幅递增"], ["运维成本", -first.ops, "按运维明细合计"], ["设备更换成本", -first.replacementCost, "按设备更换周期计入"], ["增值税及附加税", -first.tax, r.x.vatMode==="credit"?"实缴增值税＋附加，已扣可用进项及留抵":"(电费收入 + 服务费收入 - 实际购电成本) / 1.13 × 13% × 1.12"], ["首年净现金流", first.net, "收入 - 电费成本 - 土地 - 运维 - 更换 - 税费"]];
+      const profitRows = [["电费收入", first.electricityIncome, "各时段充电量 × 对应电价"], ["实际购电成本", -first.storageCost, "光伏+储能后实际购电成本"], ["服务费收入", first.serviceIncome, "年充电量 × 服务费"], ["品牌收入", first.brand, "第 2 至 7 年计入"], ["车生活收入", first.carLife, "按年计入其他经营收入"], ["光伏增效", first.pvGain, "节省的购电费与余电上网收入"], ["储能增效", first.storageGain, "放电节省的电费减去充电成本"], ["土地成本", -first.landCost, "首年成本，按周期涨幅递增"], ["运维成本", -first.ops, "按运维明细合计"], ["设备更换成本", -first.replacementCost, "按设备更换周期计入"], ["增值税及附加税", -first.tax, "实缴增值税＋附加，已扣可用进项及留抵"], ["首年净现金流", first.net, "收入 - 电费成本 - 土地 - 运维 - 更换 - 税费"]];
       document.getElementById("profitRows").innerHTML = profitRows.map(([name, value, note]) => `<tr><td>${name}</td><td class="${value >= 0 ? "positive" : "negative"}">${wan(value)}</td><td class="muted">${note}</td></tr>`).join("");
 
       const storageCycleRate = shiftedKwh => shiftedKwh / Math.max(first.storageCycleKwh * 365, 1);
@@ -540,9 +601,6 @@ function initHourShareGroups(){
       ];
       document.getElementById("utilizationRows").innerHTML = utilizationRows.map(([name, y1, avgValue, note], index) => `<tr><td>${name}</td><td>${index < 3 ? pct(y1) : fmt(y1, 0)}</td><td>${index < 3 ? pct(avgValue) : fmt(avgValue, 0)}</td><td class="muted">${note}</td></tr>`).join("");
 
-      const creditMode=r.x.vatMode==="credit";
-      document.getElementById("vatSettings").hidden=!creditMode;
-      document.getElementById("vatDetail").hidden=!creditMode;
       const events=new Map();
       let previous=-r.costs.total, recoveries=0;
       for(const y of r.rows){
@@ -567,7 +625,7 @@ function initHourShareGroups(){
         '<div class="muted">回本时间从投运起算，按当年净现金流均匀折算；设备更换支出计入当年。表内列前 20 年，回本判断覆盖 30 年。</div>';
       const exhaustion=!first.vat?.opening?"无建设留抵":endCredit?"第 "+endCredit.year+" 年抵完":"30 年末仍有留抵";
       document.getElementById("cashSummary").innerHTML='<strong>'+recovery+'</strong><span>'+
-        (creditMode?'建设进项 '+fmt(first.vat.opening,2)+' 万元 · '+exhaustion:'原计税口径')+
+        '建设进项 '+fmt(first.vat.opening,2)+' 万元 · '+exhaustion+
         '</span><span>单位：万元 · 支出列为正数</span>';
       const cells=values=>values.map(v=>'<td>'+fmt(v,2)+'</td>').join('');
       const years=r.rows.slice(0,20);
@@ -579,7 +637,7 @@ function initHourShareGroups(){
           return '<tr class="'+style+'"><td>第 '+y.year+' 年'+tag+'</td>'+
             cells([y.electricityIncome+y.serviceIncome+y.brand+y.carLife,y.storageCost,y.landCost,y.ops,y.replacementCost,y.vat?.balance||0,y.tax,y.net,y.cumulative])+'</tr>';
         }).join('');
-      document.getElementById("vatRows").innerHTML=creditMode?years.map(({year,vat:v})=>'<tr><td>'+year+' 年</td>'+cells([v.opening,v.output,v.gridInput,v.rentInput,v.replacementInput,v.balance,v.paid,v.surcharge])+'</tr>').join(''):'';
+      drawCashCurve(r,events);
 
       renderSensitivity(r);
     }

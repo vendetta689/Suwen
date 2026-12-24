@@ -110,7 +110,7 @@
           const start = y;
           y += 18;
           y = drawText("Input Parameters", x + 18, y, w - 36, { fontSize: 18, weight: 700, lineHeight: 24 }) + 10;
-          [...document.querySelectorAll(".inputs > *")].forEach(el => {
+          [...document.querySelectorAll(".inputs > *, #vatSettings label")].forEach(el => {
             if (el.classList?.contains("section-title")) {
               y += 8;
               y = drawText(getText(el), x + 18, y, w - 36, { fontSize: 15, weight: 700, color: "#0f766e", lineHeight: 22 }) + 4;
@@ -118,8 +118,9 @@
             }
             if (el.tagName === "LABEL") {
               const control = el.querySelector("input, select");
+              if(el.closest("#rentRates") && control.value==="")return;
               const controlText = getText(control);
-              const label = getText(el).replace(controlText, "").trim();
+              const label = (el.closest("#rentRates")?"租金进项税率（%）":"")+getText(el).replace(controlText, "").trim();
               const value = control?.tagName === "SELECT" ? getText(control.selectedOptions[0]) : control?.value;
               y = drawText(`${label}: ${value ?? ""}`, x + 18, y, w - 36, { fontSize: 13, color: "#344054", lineHeight: 20 });
             }
@@ -151,6 +152,12 @@
         let rightY = drawKpis(padding + leftWidth + gap, y, rightWidth);
         document.querySelectorAll(".results .panel.content:not(#accountPanel)").forEach(panel => {
           const title = getText(panel.querySelector("h2"));
+          const chart=panel.querySelector("#cashCurve");
+          if(chart){
+            const height=rightWidth*chart.height/chart.width;
+            ctx.drawImage(chart,padding+leftWidth+gap,rightY,rightWidth,height);
+            rightY+=height+8;
+          }
           panel.querySelectorAll("table").forEach((table, index) => {
             const rows = rowsFromTable(table);
             if (rows.length) rightY = drawTablePanel(index ? `${title} - table` : title, rows, padding + leftWidth + gap, rightY, rightWidth);

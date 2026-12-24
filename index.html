@@ -99,7 +99,12 @@
     #cashEvents{font-size:13px;line-height:1.7;margin-bottom:10px;color:#475467}
     #cashEvents b{color:#a12929}
     #cashPanel .cashScroll{max-width:100%}
-    #vatDetail summary{cursor:pointer;padding:14px 0 4px;color:#34577e;font-weight:600}
+    #rentRates summary{cursor:pointer;padding:10px 0;color:#34577e;font-weight:600}
+    #rentRates .annualRates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    #rentRates .annualRates label{display:block;margin:0;font-size:12px}
+    #rentRates input{width:100%;margin-top:3px;padding:5px;min-width:0}
+    #cashPlot{overflow-x:auto;margin:10px 0 16px}
+    #cashPlot canvas{min-width:760px;width:100%;display:block}
   </style>
   <style>
     body { background:#f3f5f7; color:#14243a; font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
@@ -110,7 +115,7 @@
     #exportPptBtn:hover { background:#d95718; }
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
-  <link rel="stylesheet" href="dashboard-trial.css?v=20261224-recovery">
+  <link rel="stylesheet" href="dashboard-trial.css?v=20261225-cash-curve">
 <style>
   .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
   .hour-band-header, .hour-band-header label { display: flex; align-items: center; gap: 8px; margin: 0; }
@@ -119,8 +124,8 @@
   .hour-share-grid.hour-band-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
   .hour-share-toolbar.hour-band-actions { margin-top: 8px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="scenarios.css?v=20261224-recovery">
-<link rel="stylesheet" href="admin-energy.css?v=20261224-recovery">
+<link rel="stylesheet" href="scenarios.css?v=20261225-cash-curve">
+<link rel="stylesheet" href="admin-energy.css?v=20261225-cash-curve">
 </head>
 <body>
   <section id="loginView" class="login-screen">
@@ -243,13 +248,49 @@
       <label>土地每隔几年上涨<input data-key="landIncreaseYears" type="number" value="3" step="1"></label>
       <label>每次上涨比例（%）<input data-key="landIncreaseRate" type="number" value="5" step="0.5"></label>
 
-      <div class="section-title">增值税（金额含税）</div>
-      <label>计税方式<select data-key="vatMode"><option value="credit">自然抵扣</option><option value="legacy">原口径</option></select></label>
+      <div class="section-title">增值税 · 自然抵扣（金额含税）</div>
       <div id="vatSettings">
         <label>设备进项税率（%）<input data-key="vatEquipment" type="number" min="0" max="13" value="13" step="any"></label>
         <label>施工进项税率（%）<input data-key="vatWorks" type="number" min="0" max="13" value="9" step="any"></label>
-        <label>建设可抵扣比例（%）<input data-key="vatEligible" type="number" min="0" max="100" value="100" step="any"></label>
-        <label>租金进项税率（%）<input data-key="vatLand" type="number" min="0" max="13" value="9" step="any"></label>
+        <label>设备及施工取票比例（%）<input data-key="vatEligible" type="number" min="0" max="100" value="100" step="any"></label>
+        <label>外线进项税率（%）<input data-key="vatGrid" type="number" min="0" max="13" value="9" step="any"></label>
+        <label>外线取票比例（%）<input data-key="vatGridEligible" type="number" min="0" max="100" value="100" step="any"></label>
+        <label>租金默认进项税率（%）<input data-key="vatLand" type="number" min="0" max="13" value="9" step="any"></label>
+        <details id="rentRates"><summary>逐年租金进项税率（%）</summary>
+          <p class="muted">留空沿用默认税率，未取票年度填 0。</p>
+          <div class="annualRates">
+            <label>第 1 年<input data-key="vatRentYear1" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 2 年<input data-key="vatRentYear2" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 3 年<input data-key="vatRentYear3" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 4 年<input data-key="vatRentYear4" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 5 年<input data-key="vatRentYear5" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 6 年<input data-key="vatRentYear6" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 7 年<input data-key="vatRentYear7" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 8 年<input data-key="vatRentYear8" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 9 年<input data-key="vatRentYear9" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 10 年<input data-key="vatRentYear10" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 11 年<input data-key="vatRentYear11" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 12 年<input data-key="vatRentYear12" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 13 年<input data-key="vatRentYear13" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 14 年<input data-key="vatRentYear14" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 15 年<input data-key="vatRentYear15" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 16 年<input data-key="vatRentYear16" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 17 年<input data-key="vatRentYear17" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 18 年<input data-key="vatRentYear18" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 19 年<input data-key="vatRentYear19" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 20 年<input data-key="vatRentYear20" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 21 年<input data-key="vatRentYear21" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 22 年<input data-key="vatRentYear22" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 23 年<input data-key="vatRentYear23" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 24 年<input data-key="vatRentYear24" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 25 年<input data-key="vatRentYear25" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 26 年<input data-key="vatRentYear26" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 27 年<input data-key="vatRentYear27" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 28 年<input data-key="vatRentYear28" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 29 年<input data-key="vatRentYear29" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+            <label>第 30 年<input data-key="vatRentYear30" type="number" min="0" max="13" step="any" placeholder="默认"></label>
+          </div>
+        </details>
         <label>品牌销项税率（%）<input data-key="vatBrand" type="number" min="0" max="13" value="9" step="any"></label>
         <label>车生活销项税率（%）<input data-key="vatLife" type="number" min="0" max="13" value="0" step="any"></label>
         <label>更换进项税率（%）<input data-key="vatReplace" type="number" min="0" max="13" value="0" step="any"></label>
@@ -339,10 +380,8 @@
         <h2>20 年现金流量表</h2>
         <div id="cashSummary"></div>
         <div id="cashEvents"></div>
+        <div id="cashPlot"><canvas id="cashCurve" width="2000" height="576" aria-label="建设期至第20年累计净现金流，单位万元"></canvas></div>
         <div class="cashScroll"><table><thead><tr><th>年度</th><th>总收入</th><th>购电</th><th>租金</th><th>运维</th><th>更换</th><th>期末留抵</th><th>税及附加</th><th>净现金流</th><th>累计净额</th></tr></thead><tbody id="cashRows"></tbody></table></div>
-        <details id="vatDetail"><summary>逐年增值税明细（万元）</summary>
-          <div class="cashScroll"><table><thead><tr><th>年度</th><th>期初留抵</th><th>销项</th><th>购电进项</th><th>租金进项</th><th>更换进项</th><th>期末留抵</th><th>实缴增值税</th><th>附加</th></tr></thead><tbody id="vatRows"></tbody></table></div>
-        </details>
       </div>
 
       <div class="panel content">
@@ -369,13 +408,13 @@
   </div>
 
   
-  <script src="site-fit.js?v=20261224-recovery"></script>
-  <script src="settings.js?v=20261224-recovery"></script>
-<script src="legacy-export.js?v=20261224-recovery"></script>
-<script src="app.js?v=20261224-recovery"></script>
-  <script src="pptxgen.bundle.js?v=20261224-recovery"></script>
-  <script src="ppt-dashboard.js?v=20261224-recovery"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261224-recovery"></iframe></dialog><script src="admin-energy-client.js?v=20261224-recovery"></script>
+  <script src="site-fit.js?v=20261225-cash-curve"></script>
+  <script src="settings.js?v=20261225-cash-curve"></script>
+<script src="legacy-export.js?v=20261225-cash-curve"></script>
+<script src="app.js?v=20261225-cash-curve"></script>
+  <script src="pptxgen.bundle.js?v=20261225-cash-curve"></script>
+  <script src="ppt-dashboard.js?v=20261225-cash-curve"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261225-cash-curve"></iframe></dialog><script src="admin-energy-client.js?v=20261225-cash-curve"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
   <div class="scenario-head"><h2 id="scenarioHeading">方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
   <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为</button></div>
@@ -385,6 +424,6 @@
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261224-recovery"></script>
+<script src="scenarios-client.js?v=20261225-cash-curve"></script>
 </body>
 </html>
