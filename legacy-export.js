@@ -79,7 +79,7 @@
           y += 18;
           y = drawText(title, x + 18, y, w - 36, { fontSize: 18, weight: 700, lineHeight: 24 }) + 8;
           const colCount = Math.max(...rows.map(row => row.length), 1);
-          const colWidths = colCount === 3 ? [w * .34, w * .22, w * .36] : colCount === 4 ? [w * .24, w * .18, w * .22, w * .28] : Array.from({ length: colCount }, () => (w - 36) / colCount);
+          const colWidths = colCount === 3 ? [w * .34, w * .22, w * .36] : colCount === 4 ? [w * .24, w * .18, w * .22, w * .28] : colCount===10 ? [136,...Array(9).fill((w-172)/9)] : Array.from({ length: colCount }, () => (w - 36) / colCount);
           rows.forEach((row, rowIndex) => {
             const rowStart = y;
             let rowHeight = 28;
@@ -88,7 +88,7 @@
               const lineCount = Math.max(1, Math.ceil(ctx.measureText(cell).width / Math.max(colWidths[index] - 10, 40)));
               rowHeight = Math.max(rowHeight, lineCount * 18 + 10);
             });
-            ctx.fillStyle = rowIndex === 0 ? "#f8fafc" : "#ffffff";
+            ctx.fillStyle = rowIndex === 0 ? "#f8fafc" : row[0]?.includes("回本 ·") ? "#ffead8" : row[0]?.includes("累计转负") ? "#fff0f0" : "#ffffff";
             ctx.fillRect(x + 18, rowStart, w - 36, rowHeight);
             ctx.strokeStyle = "#e6ebf2";
             ctx.beginPath();

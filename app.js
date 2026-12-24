@@ -50,17 +50,25 @@ const chargingOnlyModel=(report,area,year=1)=>{
  function scenario(ratio){
   const civil=costs.civil*ratio, other=otherInvest*ratio, invest=fixed+civil+other;
   let cumulative=-invest,payback=invest===0?0:null;
+  let balance=rows[0].vat?.opening||0;
+  if(x.vatMode==='credit')balance=Math.max(0,balance-(costs.civil-civil)*x.vatWorks/(100+x.vatWorks)*x.vatEligible/100);
   const years=rows.map((y,i)=>{
    const rent=y.landCost*ratio;
    const oldInsurance=y.opBreakdown?.propertyInsurance;
    const ops=oldInsurance===undefined?y.ops:y.ops-oldInsurance+invest/1000;
    const replacement=y.replacementCost;
    const brand=y.brand??0,carLife=y.carLife??0;
-   const actual=annual[i].gross+brand+carLife-rent-ops-y.tax;
+   let tax=y.tax;
+   if(x.vatMode==='credit'&&y.vat){
+    const v=y.vat,due=v.output-v.gridInput-v.rentInput*ratio-v.replacementInput-balance;
+    balance=Math.max(0,-due);
+    tax=Math.max(0,due)*1.12;
+   }
+   const actual=annual[i].gross+brand+carLife-rent-ops-tax;
    const net=actual-replacement;
    if(payback===null&&net>0&&cumulative+net>=0)payback=i-cumulative/net;
    cumulative+=net;
-   return {...annual[i],rent,ops,tax:y.tax,brand,carLife,actual,replacement,net,cumulative};
+   return {...annual[i],rent,ops,tax,brand,carLife,actual,replacement,net,cumulative};
   });
   return {fixed,civil,other,invest,payback,rows:years,rentTotal:years.reduce((sum,y)=>sum+y.rent,0)};
  }
@@ -76,14 +84,15 @@ const chargingOnlyModel=(report,area,year=1)=>{
  const years=compact.payback,investGap=full.invest-compact.invest;
  let parity=null;
  if(years>0){
-  let rent=0,ops=0;
+  let rent=0,ops=0,tax=0;
   full.rows.forEach((row,i)=>{
    const weight=Math.min(1,Math.max(0,years-i));
    rent+=(row.rent-compact.rows[i].rent)*weight;
    ops+=(row.ops-compact.rows[i].ops)*weight;
+   tax+=(row.tax-compact.rows[i].tax)*weight;
   });
-  const gap=Math.max(0,investGap+rent+ops);
-  parity={years,rent,ops,gap,annual:gap/years};
+  const gap=Math.max(0,investGap+rent+ops+tax);
+  parity={years,rent,ops,tax,gap,annual:gap/years};
  }
  // Year-eight cash balance is linear in site area with proportional rent and insurance.
  const variableInvestment=costs.civil+otherInvest;
@@ -478,7 +487,12 @@ function initHourShareGroups(){
       document.getElementById("energyGain").textContent = `${wan(first.totalGain)} 万`;
 
       const costRows = [["基础设施", r.costs.civil, "场地面积 × 单价"], ["箱变", r.costs.transformer, "箱变容量 × 单价"], ["外线工程", r.costs.grid, "场地配置输入"], ["光伏系统", r.costs.pv, "光伏功率 × 单价"], ["钢结构", r.costs.steel, "光伏面积 × 单价"], ["储能系统", r.costs.battery, "容量 × 台数 × 单价"], ["充电枪", r.costs.guns, "枪数 × 综合单价"], ["休息区", r.costs.lounge, "面积 × 单价"], ["其他成本", r.costs.other, "场地配置输入"], ["合计", r.costs.total, ""]];
-      document.getElementById("costRows").innerHTML = costRows.map(([name, value, logic]) => `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td class="muted">${logic}</td></tr>`).join("");
+      const worksItems = new Set(["基础设施","外线工程","钢结构","休息区"]);
+      document.getElementById("costRows").innerHTML = costRows.map(([name, value, logic]) => {
+        const rate = name==="合计" ? "" : name==="其他成本" || r.x.vatMode!=="credit" ? "未计入" :
+          (worksItems.has(name)?r.x.vatWorks:r.x.vatEquipment)+"%";
+        return `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td>${rate}</td><td class="muted">${logic}</td></tr>`;
+      }).join("");
 
       const op = first.opBreakdown;
       const opRows = op.fixedOps !== undefined ? [
@@ -505,7 +519,7 @@ function initHourShareGroups(){
       ];
       document.getElementById("opRows").innerHTML = opRows.map(([name, value, note]) => `<tr><td>${name}</td><td><strong>${wan(value)}</strong></td><td class="muted">${note}</td></tr>`).join("");
 
-      const profitRows = [["电费收入", first.electricityIncome, "各时段充电量 × 对应电价"], ["实际购电成本", -first.storageCost, "光伏+储能后实际购电成本"], ["服务费收入", first.serviceIncome, "年充电量 × 服务费"], ["品牌收入", first.brand, "第 2 至 7 年计入"], ["车生活收入", first.carLife, "按年计入其他经营收入"], ["光伏增效", first.pvGain, "节省的购电费与余电上网收入"], ["储能增效", first.storageGain, "放电节省的电费减去充电成本"], ["土地成本", -first.landCost, "首年成本，按周期涨幅递增"], ["运维成本", -first.ops, "按运维明细合计"], ["设备更换成本", -first.replacementCost, "按设备更换周期计入"], ["增值税及附加税", -first.tax, "(电费收入 + 服务费收入 - 实际购电成本) / 1.13 × 13% × 1.12"], ["首年净现金流", first.net, "收入 - 电费成本 - 土地 - 运维 - 更换 - 税费"]];
+      const profitRows = [["电费收入", first.electricityIncome, "各时段充电量 × 对应电价"], ["实际购电成本", -first.storageCost, "光伏+储能后实际购电成本"], ["服务费收入", first.serviceIncome, "年充电量 × 服务费"], ["品牌收入", first.brand, "第 2 至 7 年计入"], ["车生活收入", first.carLife, "按年计入其他经营收入"], ["光伏增效", first.pvGain, "节省的购电费与余电上网收入"], ["储能增效", first.storageGain, "放电节省的电费减去充电成本"], ["土地成本", -first.landCost, "首年成本，按周期涨幅递增"], ["运维成本", -first.ops, "按运维明细合计"], ["设备更换成本", -first.replacementCost, "按设备更换周期计入"], ["增值税及附加税", -first.tax, r.x.vatMode==="credit"?"实缴增值税＋附加，已扣可用进项及留抵":"(电费收入 + 服务费收入 - 实际购电成本) / 1.13 × 13% × 1.12"], ["首年净现金流", first.net, "收入 - 电费成本 - 土地 - 运维 - 更换 - 税费"]];
       document.getElementById("profitRows").innerHTML = profitRows.map(([name, value, note]) => `<tr><td>${name}</td><td class="${value >= 0 ? "positive" : "negative"}">${wan(value)}</td><td class="muted">${note}</td></tr>`).join("");
 
       const storageCycleRate = shiftedKwh => shiftedKwh / Math.max(first.storageCycleKwh * 365, 1);
@@ -526,8 +540,46 @@ function initHourShareGroups(){
       ];
       document.getElementById("utilizationRows").innerHTML = utilizationRows.map(([name, y1, avgValue, note], index) => `<tr><td>${name}</td><td>${index < 3 ? pct(y1) : fmt(y1, 0)}</td><td>${index < 3 ? pct(avgValue) : fmt(avgValue, 0)}</td><td class="muted">${note}</td></tr>`).join("");
 
-      const maxNet = Math.max(...r.rows.slice(0, 10).map(y => Math.abs(y.net)), 1);
-      document.getElementById("bars").innerHTML = r.rows.slice(0, 10).map(y => `<div class="bar-row"><div>第${y.year}年</div><div class="bar-track"><div class="bar-fill" style="width:${clamp(Math.abs(y.net) / maxNet * 100, 2, 100)}%;background:${y.net >= 0 ? "linear-gradient(90deg, var(--brand), var(--blue))" : "#b42318"}"></div></div><div>${wan(y.net)}</div></div>`).join("");
+      const creditMode=r.x.vatMode==="credit";
+      document.getElementById("vatSettings").hidden=!creditMode;
+      document.getElementById("vatDetail").hidden=!creditMode;
+      const events=new Map();
+      let previous=-r.costs.total, recoveries=0;
+      for(const y of r.rows){
+        if(previous<0 && y.cumulative>=0){
+          const elapsed=y.year-1+(-previous)/y.net;
+          const name=++recoveries===1?"首次回本":"第 "+recoveries+" 次回本";
+          events.set(y.year,{name,when:fmt(elapsed,2)+" 年",detail:name+" "+fmt(elapsed,2)+" 年（约第 "+Math.ceil(elapsed*12-1e-9)+" 个月）"});
+        }else if(previous>=0 && y.cumulative<0 && recoveries){
+          const reason=y.replacementCost>0?"设备更换支出 "+fmt(y.replacementCost,2)+" 万元，":"";
+          events.set(y.year,{negative:true,name:"累计转负",when:"缺口 "+fmt(-y.cumulative,2)+" 万",
+            detail:"第 "+y.year+" 年"+reason+"年末累计缺口 "+fmt(-y.cumulative,2)+" 万元"});
+        }
+        previous=y.cumulative;
+      }
+      const endCredit=r.rows.find(y=>y.vat?.balance===0);
+      const milestones=[...events.values()];
+      const recovery=milestones[0]?.detail||"30 年内未回本";
+      const outstanding=milestones.at(-1)?.negative;
+      document.getElementById("payback").nextElementSibling.textContent=outstanding?"首次回本后转负，期末尚未补足":recoveries>1?"首次回本 · "+milestones.at(-1).detail:"按累计净现金流首次转正计算";
+      document.getElementById("cashEvents").innerHTML=milestones.slice(1).map(e=>e.negative?"<b>"+e.detail+"</b>":"<strong>"+e.detail+"</strong>").join("；")+
+        (outstanding?"；截至第 30 年末未再次回本。":"")+
+        '<div class="muted">回本时间从投运起算，按当年净现金流均匀折算；设备更换支出计入当年。表内列前 20 年，回本判断覆盖 30 年。</div>';
+      const exhaustion=!first.vat?.opening?"无建设留抵":endCredit?"第 "+endCredit.year+" 年抵完":"30 年末仍有留抵";
+      document.getElementById("cashSummary").innerHTML='<strong>'+recovery+'</strong><span>'+
+        (creditMode?'建设进项 '+fmt(first.vat.opening,2)+' 万元 · '+exhaustion:'原计税口径')+
+        '</span><span>单位：万元 · 支出列为正数</span>';
+      const cells=values=>values.map(v=>'<td>'+fmt(v,2)+'</td>').join('');
+      const years=r.rows.slice(0,20);
+      document.getElementById("cashRows").innerHTML='<tr><td>建设期</td>'+'<td>/</td>'.repeat(5)+cells([first.vat?.opening||0,0,-r.costs.total,-r.costs.total])+'</tr>'+
+        years.map(y=>{
+          const event=events.get(y.year);
+          const style=event?(event.negative?"shortfall":"recovered"):"";
+          const tag=event?'<small>'+event.name+' · '+event.when+'</small>':"";
+          return '<tr class="'+style+'"><td>第 '+y.year+' 年'+tag+'</td>'+
+            cells([y.electricityIncome+y.serviceIncome+y.brand+y.carLife,y.storageCost,y.landCost,y.ops,y.replacementCost,y.vat?.balance||0,y.tax,y.net,y.cumulative])+'</tr>';
+        }).join('');
+      document.getElementById("vatRows").innerHTML=creditMode?years.map(({year,vat:v})=>'<tr><td>'+year+' 年</td>'+cells([v.opening,v.output,v.gridInput,v.rentInput,v.replacementInput,v.balance,v.paid,v.surcharge])+'</tr>').join(''):'';
 
       renderSensitivity(r);
     }

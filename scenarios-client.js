@@ -31,6 +31,8 @@
     select.value=scenario.province;applyProvinceDefaults();
     const strategy=document.querySelector('select[data-key="storageStrategy"]');
     if(strategy)strategy.value=scenario.input.storageStrategy??'ideal';
+    document.querySelector('select[data-key="vatMode"]').value=scenario.input.vatMode??'legacy';
+    for(const field of document.querySelectorAll('#vatSettings input'))field.value=field.defaultValue;
     for(const field of document.querySelectorAll('input[data-key]'))if(Object.hasOwn(scenario.input,field.dataset.key))field.value=scenario.input[field.dataset.key];
     monthlyActive=scenario.input.monthlyLoad===1;
     if(monthlyActive)resetHourShares(false);
