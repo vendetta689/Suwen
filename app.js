@@ -291,7 +291,7 @@ const PROVINCE_CONFIGS={};
     function getInputs() {
       const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].map(input => [input.dataset.key, Number(input.value) || 0]));
       const selects = Object.fromEntries([...document.querySelectorAll("select[data-key]")].map(select => [select.dataset.key, select.value]));
-      return { ...MODEL_DEFAULTS, ...inputs, ...selects, monthlyLoad:monthlyActive?1:0 };
+      return { ...MODEL_DEFAULTS, ...inputs, ...selects, monthlyLoad:Number(document.getElementById("loadProfile").value) };
     }
 
 
@@ -302,6 +302,12 @@ const PROVINCE_CONFIGS={};
       const raw = hasManualShares && manualShares.some(value => value > 0) ? manualShares : defaultShares;
       const total = raw.reduce((a, b) => a + b, 0) || 1;
       return raw.map(v => v / total);
+    }
+
+    function monthlyShares(x) {
+      if (!x.monthlyLoad) return null;
+      const cfg = provinceConfig(x);
+      return x.monthlyLoad === 1 ? cfg.monthly : cfg.altMonthly[x.monthlyLoad];
     }
 
     function updateHourShareStatus() {
@@ -321,11 +327,12 @@ const PROVINCE_CONFIGS={};
           : `合计${fmt(total, 2)}%，测算时归一为100%`;
     }
 
-    function resetHourShares(shouldRender = true) {
+    function resetHourShares(shouldRender = true, mode = 1) {
       const province = document.querySelector('select[data-key="province"]')?.value || "jiangsu";
-      const cfg=PROVINCE_CONFIGS[province] || PROVINCE_CONFIGS.jiangsu;
-      monthlyActive=!!cfg.monthly;
-      const defaults=cfg.monthly?.[Number(document.getElementById("hourBandMonth").value)]||cfg.hourShares;
+      const profile = document.getElementById("loadProfile");
+      if (profile) profile.value = String(mode);
+      const curves = profile && mode ? monthlyShares({province, monthlyLoad:mode}) : null;
+      const defaults = curves?.[Number(document.getElementById("hourBandMonth")?.value)] || provinceConfig({province}).hourShares;
       HOUR_SHARE_KEYS.forEach((key, index) => {
         const input = document.querySelector(`input[data-key="${key}"]`);
         if (input) input.value = Number(defaults[index] || 0).toFixed(6);
@@ -479,15 +486,24 @@ const hourShareGroups=(()=>{
   return {summarize,spread};
 })();
 
-let monthlyActive=false;
 function initHourShareGroups(){
   const month=document.getElementById('hourBandMonth');
+  const profile=document.getElementById('loadProfile');
   const apply=document.getElementById('applyHourBands');
   const message=document.getElementById('hourBandStatus');
   const fields=[...document.querySelectorAll('[data-hour-band]')];
   const hourly=[...document.querySelectorAll('#hourShareGrid input[data-key]')];
   const matrices=new Map();
-  let signature=null,types;
+  let signature=null,types,manual=null;
+  function rememberManual(){
+    profile.value='0';
+    manual=hourly.map(field=>field.value);
+  }
+  function load(mode){
+    manual=null;
+    if(mode)resetHourShares(false,mode);
+    else rememberManual();
+  }
   function showTotal(){
     const total=fields.reduce((sum,field)=>sum+(field.valueAsNumber||0),0);
     message.textContent=`合计 ${fmt(total,3)}%`;
@@ -497,8 +513,7 @@ function initHourShareGroups(){
     const inputs=getInputs();
     const source=PROVINCE_CONFIGS[inputs.province]?.sampleTypes?.[Number(month.value)];
     const ref=['anhui','sichuan'].includes(inputs.province)?'江苏参考 · ':'';
-    document.getElementById('loadSource').textContent=monthlyActive?
-      '逐月默认 · '+ref+source+'（手动修改后全年通用）':'手动比例 · 全年通用';
+    profile.title=inputs.monthlyLoad===2?ref+(source||'原始运营'):profile.selectedOptions[0].title;
     types=matrices.get(inputs.province)?.[Number(month.value)];
     const key=types?JSON.stringify([inputs.province,month.value,hourly.map(field=>field.value)]):null;
     if(key!==null&&key===signature)return;
@@ -514,25 +529,34 @@ function initHourShareGroups(){
     else{message.classList.remove('warn');message.textContent='等待本省时段数据';}
   }
   for(let i=0;i<12;i++)month.add(new Option(`${i+1}月`,String(i)));
+  profile.addEventListener('change',()=>{
+    const mode=Number(profile.value);
+    if(mode)resetHourShares(false,mode);
+    else if(manual)hourly.forEach((field,h)=>{field.value=manual[h];});
+    else rememberManual();
+    signature=null;
+    render();
+  });
   month.addEventListener('change',()=>{
-    if(monthlyActive)resetHourShares(false);
+    if(profile.value!=='0')resetHourShares(false,Number(profile.value));
     sync();
   });
-  for(const field of hourly)field.addEventListener('input',()=>{monthlyActive=false;},true);
+  document.querySelector('select[data-key="province"]').addEventListener('change',()=>{manual=null;});
+  for(const field of hourly)field.addEventListener('input',rememberManual,true);
   fields.forEach(field=>field.addEventListener('input',showTotal));
   apply.addEventListener('click',()=>{
     if(!types)return;
     let values;
     try{values=hourShareGroups.spread(types,fields.map(field=>field.valueAsNumber));}
     catch(error){message.textContent=error.message;message.classList.add('warn');return;}
-    monthlyActive=false;
     hourly.forEach((field,h)=>{field.value=String(values[h]);});
+    rememberManual();
     signature=null;
     render();
   });
-  document.addEventListener('suwen-session',()=>{matrices.clear();month.value='0';resetHourShares(false);sync();});
+  document.addEventListener('suwen-session',()=>{matrices.clear();signature=null;month.value='0';load(1);sync();});
   sync();
-  return {sync,receive(province,matrix){if(matrix)matrices.set(province,matrix);sync();}};
+  return {sync,load,receive(province,matrix){if(matrix)matrices.set(province,matrix);sync();}};
 }
 
     function paintReport() {

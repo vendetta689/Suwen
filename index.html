@@ -115,17 +115,17 @@
     #exportPptBtn:hover { background:#d95718; }
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
-  <link rel="stylesheet" href="dashboard-trial.css?v=20261227-operating-curves">
+  <link rel="stylesheet" href="dashboard-trial.css?v=20261228-standard-load">
 <style>
   .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
-  .hour-band-header, .hour-band-header label { display: flex; align-items: center; gap: 8px; margin: 0; }
-  .hour-band-header { justify-content: space-between; flex-wrap: wrap; font-size: 12px; }
-  .hour-band-header select { width: auto; padding: 4px 6px; }
+  .hour-band-header { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; }
+  .hour-band-header strong { margin-right:auto; }
+  .hour-band-header select { width:auto; min-width:0; padding:4px 6px; }
   .hour-share-grid.hour-band-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
   .hour-share-toolbar.hour-band-actions { margin-top: 8px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="scenarios.css?v=20261227-operating-curves">
-<link rel="stylesheet" href="admin-energy.css?v=20261227-operating-curves">
+<link rel="stylesheet" href="scenarios.css?v=20261228-standard-load">
+<link rel="stylesheet" href="admin-energy.css?v=20261228-standard-load">
 </head>
 <body>
   <section id="loginView" class="login-screen">
@@ -205,8 +205,17 @@
         <button id="resetHourSharesBtn" type="button">恢复本省默认</button>
       </div>
       <div class="hour-band-panel" role="group" aria-label="按电价时段汇总充电比例">
-  <div class="hour-band-header"><strong>分时占比</strong><label for="hourBandMonth">查看月份 <select id="hourBandMonth"></select></label></div>
-  <div class="muted" id="loadSource" aria-live="polite"></div>
+  <div class="hour-band-header">
+    <strong>分时占比</strong>
+    <select id="loadProfile" aria-label="充电分布方案">
+      <option value="1" title="峰 21% · 平 31% · 谷 48%">标准型</option>
+      <option value="3" title="峰 15% · 平 35% · 谷 50%">保守型</option>
+      <option value="4" title="峰 25% · 平 35% · 谷 40%">乐观型</option>
+      <option value="2">原始运营</option>
+      <option value="0">手动（全年）</option>
+    </select>
+    <select id="hourBandMonth" aria-label="查看月份"></select>
+  </div>
   <div class="hour-share-grid hour-band-fields">
     <label>谷（含深谷，%）<input data-hour-band="valley" type="number" min="0" max="100" step="any" disabled></label>
     <label>平（%）<input data-hour-band="flat" type="number" min="0" max="100" step="any" disabled></label>
@@ -217,30 +226,30 @@
 </div>
 
 <div class="hour-share-grid" id="hourShareGrid">
-        <label>00-01<input data-key="hourShare0" type="number" value="3.514270" min="0" step="0.01"></label>
-        <label>01-02<input data-key="hourShare1" type="number" value="1.983650" min="0" step="0.01"></label>
-        <label>02-03<input data-key="hourShare2" type="number" value="4.832770" min="0" step="0.01"></label>
-        <label>03-04<input data-key="hourShare3" type="number" value="3.570960" min="0" step="0.01"></label>
-        <label>04-05<input data-key="hourShare4" type="number" value="3.612060" min="0" step="0.01"></label>
-        <label>05-06<input data-key="hourShare5" type="number" value="4.026360" min="0" step="0.01"></label>
-        <label>06-07<input data-key="hourShare6" type="number" value="1.526360" min="0" step="0.01"></label>
-        <label>07-08<input data-key="hourShare7" type="number" value="2.113570" min="0" step="0.01"></label>
-        <label>08-09<input data-key="hourShare8" type="number" value="2.633220" min="0" step="0.01"></label>
-        <label>09-10<input data-key="hourShare9" type="number" value="3.536940" min="0" step="0.01"></label>
-        <label>10-11<input data-key="hourShare10" type="number" value="9.744410" min="0" step="0.01"></label>
-        <label>11-12<input data-key="hourShare11" type="number" value="8.930930" min="0" step="0.01"></label>
-        <label>12-13<input data-key="hourShare12" type="number" value="8.905900" min="0" step="0.01"></label>
-        <label>13-14<input data-key="hourShare13" type="number" value="8.358840" min="0" step="0.01"></label>
-        <label>14-15<input data-key="hourShare14" type="number" value="5.298090" min="0" step="0.01"></label>
-        <label>15-16<input data-key="hourShare15" type="number" value="3.188780" min="0" step="0.01"></label>
-        <label>16-17<input data-key="hourShare16" type="number" value="2.306780" min="0" step="0.01"></label>
-        <label>17-18<input data-key="hourShare17" type="number" value="1.668560" min="0" step="0.01"></label>
-        <label>18-19<input data-key="hourShare18" type="number" value="1.670920" min="0" step="0.01"></label>
-        <label>19-20<input data-key="hourShare19" type="number" value="2.346940" min="0" step="0.01"></label>
-        <label>20-21<input data-key="hourShare20" type="number" value="2.037040" min="0" step="0.01"></label>
-        <label>21-22<input data-key="hourShare21" type="number" value="2.088060" min="0" step="0.01"></label>
-        <label>22-23<input data-key="hourShare22" type="number" value="7.059240" min="0" step="0.01"></label>
-        <label>23-24<input data-key="hourShare23" type="number" value="5.045350" min="0" step="0.01"></label>
+        <label>00-01<input data-key="hourShare0" type="number" value="3.330482" min="0" step="0.01"></label>
+        <label>01-02<input data-key="hourShare1" type="number" value="1.879910" min="0" step="0.01"></label>
+        <label>02-03<input data-key="hourShare2" type="number" value="4.462543" min="0" step="0.01"></label>
+        <label>03-04<input data-key="hourShare3" type="number" value="3.297398" min="0" step="0.01"></label>
+        <label>04-05<input data-key="hourShare4" type="number" value="3.335349" min="0" step="0.01"></label>
+        <label>05-06<input data-key="hourShare5" type="number" value="3.717911" min="0" step="0.01"></label>
+        <label>06-07<input data-key="hourShare6" type="number" value="1.446535" min="0" step="0.01"></label>
+        <label>07-08<input data-key="hourShare7" type="number" value="2.003036" min="0" step="0.01"></label>
+        <label>08-09<input data-key="hourShare8" type="number" value="2.495508" min="0" step="0.01"></label>
+        <label>09-10<input data-key="hourShare9" type="number" value="3.351967" min="0" step="0.01"></label>
+        <label>10-11<input data-key="hourShare10" type="number" value="8.997914" min="0" step="0.01"></label>
+        <label>11-12<input data-key="hourShare11" type="number" value="8.246754" min="0" step="0.01"></label>
+        <label>12-13<input data-key="hourShare12" type="number" value="8.223641" min="0" step="0.01"></label>
+        <label>13-14<input data-key="hourShare13" type="number" value="7.718490" min="0" step="0.01"></label>
+        <label>14-15<input data-key="hourShare14" type="number" value="5.021013" min="0" step="0.01"></label>
+        <label>15-16<input data-key="hourShare15" type="number" value="4.374732" min="0" step="0.01"></label>
+        <label>16-17<input data-key="hourShare16" type="number" value="3.164705" min="0" step="0.01"></label>
+        <label>17-18<input data-key="hourShare17" type="number" value="2.289121" min="0" step="0.01"></label>
+        <label>18-19<input data-key="hourShare18" type="number" value="2.292359" min="0" step="0.01"></label>
+        <label>19-20<input data-key="hourShare19" type="number" value="3.219800" min="0" step="0.01"></label>
+        <label>20-21<input data-key="hourShare20" type="number" value="2.794644" min="0" step="0.01"></label>
+        <label>21-22<input data-key="hourShare21" type="number" value="2.864639" min="0" step="0.01"></label>
+        <label>22-23<input data-key="hourShare22" type="number" value="6.690059" min="0" step="0.01"></label>
+        <label>23-24<input data-key="hourShare23" type="number" value="4.781490" min="0" step="0.01"></label>
       </div>
 
       <div class="section-title">土地租金</div>
@@ -259,7 +268,6 @@
         <label>品牌销项税率（%）<input data-key="vatBrand" type="number" min="0" max="13" value="9" step="any"></label>
         <label>车生活销项税率（%）<input data-key="vatLife" type="number" min="0" max="13" value="0" step="any"></label>
         <label>更换进项税率（%）<input data-key="vatReplace" type="number" min="0" max="13" value="0" step="any"></label>
-        <div class="muted">按开票情况填写，0 表示未计入。其他建设成本及运维暂不抵扣，附加按实缴增值税的 12% 估算。</div>
       </div>
       <div class="section-title">电站运营成本（黄色可调）</div>
       <label>照明数量<input data-key="lightingCount" type="number" value="1" step="1"></label>
@@ -374,13 +382,13 @@
   </div>
 
   
-  <script src="site-fit.js?v=20261227-operating-curves"></script>
-  <script src="settings.js?v=20261227-operating-curves"></script>
-<script src="legacy-export.js?v=20261227-operating-curves"></script>
-<script src="app.js?v=20261227-operating-curves"></script>
-  <script src="pptxgen.bundle.js?v=20261227-operating-curves"></script>
-  <script src="ppt-dashboard.js?v=20261227-operating-curves"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261227-operating-curves"></iframe></dialog><script src="admin-energy-client.js?v=20261227-operating-curves"></script>
+  <script src="site-fit.js?v=20261228-standard-load"></script>
+  <script src="settings.js?v=20261228-standard-load"></script>
+<script src="legacy-export.js?v=20261228-standard-load"></script>
+<script src="app.js?v=20261228-standard-load"></script>
+  <script src="pptxgen.bundle.js?v=20261228-standard-load"></script>
+  <script src="ppt-dashboard.js?v=20261228-standard-load"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261228-standard-load"></iframe></dialog><script src="admin-energy-client.js?v=20261228-standard-load"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
   <div class="scenario-head"><h2 id="scenarioHeading">方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
   <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为</button></div>
@@ -390,6 +398,6 @@
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261227-operating-curves"></script>
+<script src="scenarios-client.js?v=20261228-standard-load"></script>
 </body>
 </html>

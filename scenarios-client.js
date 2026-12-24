@@ -2,7 +2,7 @@
   const el=id=>document.getElementById(id),dialog=el('scenarioDialog');
   let selected=null,items=[],baseline='',busy=false,epoch=0;
   const fingerprint=input=>JSON.stringify(Object.fromEntries(Object.entries(input)
-    .filter(([key])=>input.monthlyLoad!==1||!/^hourShare\d+$/.test(key))
+    .filter(([key])=>!input.monthlyLoad||!/^hourShare\d+$/.test(key))
     .sort(([a],[b])=>a.localeCompare(b))));
   const dirty=()=>baseline!==fingerprint(getInputs());
   const foreign=item=>item?.user_id&&item.user_id!==activeProfile?.user_id;
@@ -37,8 +37,7 @@
     document.querySelector('[data-key="vatGrid"]').value=scenario.input.vatGrid??scenario.input.vatWorks??9;
     document.querySelector('[data-key="vatGridEligible"]').value=scenario.input.vatGridEligible??scenario.input.vatEligible??100;
     for(const field of document.querySelectorAll('input[data-key]'))if(Object.hasOwn(scenario.input,field.dataset.key))field.value=scenario.input[field.dataset.key];
-    monthlyActive=scenario.input.monthlyLoad===1;
-    if(monthlyActive)resetHourShares(false);
+    hourBandEditor.load(scenario.input.monthlyLoad??0);
     selected=scenario;el('scenarioName').value=scenario.name;baseline=fingerprint(getInputs());updateHourShareStatus();
     await refreshReport();if(live()){el('scenarioStatus').textContent='方案已调用';dialog.close();}
   });}
