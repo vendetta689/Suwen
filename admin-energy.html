@@ -6,9 +6,9 @@ body{font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fon
 .kpis{gap:16px}h2{font-size:16px}.note{font-size:13px;line-height:1.65}th,td{font-variant-numeric:tabular-nums}
 @media(max-width:600px){.band{padding:8px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style><header><div><h1>分时电力分析</h1><p>分时电价、供电来源和光储增效</p></div><span class="tag">管理员</span></header><p id="empty" style="padding:24px">请从管理员账号的“分时电力分析”入口打开。</p><main hidden>
-<section class="band"><h2>两种储能策略的首年增效</h2><div class="kpis" id="strategySummary"></div><details><summary>12 个月增效差异</summary><div class="scroll"><table id="strategyMonths"></table></div></details><label>查看策略 <select id="strategyDetail"><option value="ideal">理想 · 最多两充两放</option><option value="practical">实际 · 首谷充电，峰段放电</option></select></label></section><section class="band"><div class="heading"><h2>全年分时电价</h2><div class="legend" id="legend"></div></div><p class="note">电价单位：元/kWh。颜色表示电价时段。</p><div class="scroll"><table class="matrix" id="matrix"></table></div></section>
+<section class="band"><h2>两种储能策略的首年增效</h2><div class="kpis" id="strategySummary"></div><details><summary>12 个月增效差异</summary><div class="scroll"><table id="strategyMonths"></table></div></details><label>查看策略 <select id="strategyDetail"><option value="ideal">理想 · 最多两充两放</option><option value="practical">实际 · 首谷补满，余电结转</option></select></label></section><section class="band"><div class="heading"><h2>全年分时电价</h2><div class="legend" id="legend"></div></div><p class="note">电价单位：元/kWh。颜色表示电价时段。</p><div class="scroll"><table class="matrix" id="matrix"></table></div></section>
 <section class="band"><div class="heading"><h2 id="detailTitle"></h2><div class="controls" style="margin:0"><label>月份<select id="month"></select></label><label>小时<select id="hour"></select></label></div></div><p id="selectedInfo"></p><div class="kpis" id="metrics"></div><div class="detail"><div><div class="scroll"><svg class="flow" id="flow" viewBox="0 0 720 355" role="img" aria-label="所选时段电力流向"></svg></div><p class="priority note">优先级：光伏先满足充电桩；剩余负荷按省级规则由储能放电承担，再由电网补足。储能充电另计电网购电，余光按省份规则上网。光伏不向储能充电。</p></div><div><h2>该时段购电成本与光储增效 · 元</h2><div class="formula" id="profit"></div><p class="note">储能增效为放电节省的电费减去充电成本。充电时可能为负，需合并放电时段看。光储增效不含服务费。</p><p class="note" id="balance"></p></div></div></section>
-<section class="band"><h2>代表日逐时购电成本与光储增效</h2><p class="note">电量：kWh，金额：元。购电成本含 8% 电损。光伏增效含余电上网收入。</p><div class="scroll"><table id="hours"></table></div></section>
+<section class="band"><div id="inventory" hidden></div><h2>代表日逐时购电成本与光储增效</h2><p class="note">电量：kWh，金额：元。购电成本含 8% 电损。光伏增效含余电上网收入。</p><div class="scroll"><table id="hours"></table></div></section>
 <section class="band"><h2>04 / 与现有年度模型闭合核对</h2><div class="kpis" id="annual"></div><p class="note" id="closure"></p><p class="note">全年充电量按月均分，再除以当月天数；因此代表日用电量可能与输入的场站日充电量略有差异。首年光伏衰减、储能衰减、充放电规则、购电损耗均直接沿用当前模型。全年金额为各月代表日金额乘当月天数后求和。仅核对光储增效与购电成本，不计充电收入、运维、租金及税费，不等同于净现金流。</p></section>
 </main><footer>数据来自当前方案，金额按首年计算。</footer>
 <script>const MONTH_DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
@@ -29,6 +29,18 @@ function drawStrategyComparison(metric){
   return '<tr class="'+(m===month?'active':'')+'"><td>'+ (m+1) +'月</td><td>'+n(ideal,2)+'</td><td>'+n(actual,2)+'</td><td>'+n(ideal-actual,2)+'</td></tr>';
  }).join('')+'</tbody>';
  $('strategyDetail').value=state.x.storageStrategy||'ideal';
+ const box=$('inventory'),s=state.inventory?.[month];
+ box.hidden=!s;
+ box.innerHTML='';
+ if(s){
+  const filled=s.firstValleyEnd>=0?n(state.rows[month][s.firstValleyEnd].soc):'无谷段';
+  box.innerHTML='<h2>'+ (month+1) +'月实际运营 · 每天首谷补电，余电结转</h2><div class="kpis">'+
+   metric('月初余电',n(s.openingSoc),'kWh','首日零点，承接上月')+
+   metric('首谷结束时平均余电',filled,'kWh','可用容量 '+n(s.capacity)+' kWh · 充满 '+s.fullDays+'/'+MONTH_DAYS[month]+' 天')+
+   metric('当月首日储能增效',n(s.firstDayGain,2),'元','全月增效为负的天数：'+s.negativeDays+' 天')+
+   metric('月末余电',n(s.closingSoc),'kWh','转入下月，不计放电收益')+
+   '</div><p class="note">逐时明细为当月各天的平均值。首谷按功率和箱变余量补电，峰、尖峰按需放电，最后一个峰段后有利差才在平段放电。</p>';
+ }
 }
 
 function draw(){
@@ -57,4 +69,4 @@ function draw(){
 for(let m=0;m<12;m++)$('month').add(new Option((m+1)+'月',m));for(let h=0;h<24;h++)$('hour').add(new Option(h+':00–'+(h+1)+':00',h));$('legend').innerHTML=Object.entries(labels).map(([k,v])=>'<span><i class="'+k+'"></i>'+v+'</span>').join('');
 $('month').onchange=()=>{month=+$('month').value;if(state)draw();};$('hour').onchange=()=>{hour=+$('hour').value;if(state)draw();};$('matrix').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&state){month=+b.dataset.m;hour=+b.dataset.h;draw();}};$('hours').onclick=e=>{const row=e.target.closest('[data-hour]');if(row&&state){hour=+row.dataset.hour;draw();}};
 $('strategyDetail').onchange=()=>{if(energyVariants){state=energyVariants[$('strategyDetail').value];draw();}};
-window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==parent)return;if(event.data?.type==='suwen-energy-data'){state=event.data.data;energyVariants=state.variants||null;draw();document.querySelector('main').hidden=false;document.getElementById('empty').hidden=true;}if(event.data?.type==='suwen-energy-clear'){state=null;energyVariants=null;document.querySelector('main').hidden=true;document.getElementById('empty').hidden=false;for(const id of ['matrix','flow','hours','metrics','profit','annual','closure','balance','selectedInfo','detailTitle','strategySummary','strategyMonths'])$(id).innerHTML='';}});</script></html>
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==parent)return;if(event.data?.type==='suwen-energy-data'){state=event.data.data;energyVariants=state.variants||null;draw();document.querySelector('main').hidden=false;document.getElementById('empty').hidden=true;}if(event.data?.type==='suwen-energy-clear'){state=null;energyVariants=null;document.querySelector('main').hidden=true;document.getElementById('empty').hidden=false;for(const id of ['matrix','flow','hours','metrics','profit','annual','closure','balance','selectedInfo','detailTitle','strategySummary','strategyMonths','inventory'])$(id).innerHTML='';}});</script></html>

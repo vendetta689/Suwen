@@ -585,7 +585,7 @@ function initHourShareGroups(){
 
       const storageCycleRate = shiftedKwh => shiftedKwh / Math.max(first.storageCycleKwh * 365, 1);
       document.getElementById("storageCompareRows").innerHTML = [
-        [r.x.storageStrategy==="practical"?"实际运营":"理想调度", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"只在当天首个谷段充电；后续一次峰时或尖峰放电":"谷段优先，允许平段补电；最多两次等效循环"],
+        [r.x.storageStrategy==="practical"?"实际运营":"理想调度", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"首谷尽量充满，峰时按需放电，末峰后可平放，余电结转":"谷段优先，允许平段补电；最多两次等效循环"],
         ["原表策略", first.autoStorageGain, first.autoShiftedKwh, "仅供对比，不计入净现金流"]
       ].map(([name, gain, shift, note]) => `<tr><td>${name}</td><td>${wan(gain)}</td><td>${fmt(shift / 10000, 1)} 万kWh</td><td>${fmt(storageCycleRate(shift) * 100, 1)}%</td><td class="muted">${note}</td></tr>`).join("");
 

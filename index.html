@@ -115,7 +115,7 @@
     #exportPptBtn:hover { background:#d95718; }
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
-  <link rel="stylesheet" href="dashboard-trial.css?v=20261225-cash-curve">
+  <link rel="stylesheet" href="dashboard-trial.css?v=20261226-first-fill">
 <style>
   .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
   .hour-band-header, .hour-band-header label { display: flex; align-items: center; gap: 8px; margin: 0; }
@@ -124,8 +124,8 @@
   .hour-share-grid.hour-band-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
   .hour-share-toolbar.hour-band-actions { margin-top: 8px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="scenarios.css?v=20261225-cash-curve">
-<link rel="stylesheet" href="admin-energy.css?v=20261225-cash-curve">
+<link rel="stylesheet" href="scenarios.css?v=20261226-first-fill">
+<link rel="stylesheet" href="admin-energy.css?v=20261226-first-fill">
 </head>
 <body>
   <section id="loginView" class="login-screen">
@@ -398,7 +398,7 @@
           <div><span class="pill">分时电价</span> 各省按月份和时段计价。手动修改的电价优先。</div>
           <div><span class="pill">充电分布</span> 24 小时占比合计不足或超过 100% 时，按比例折算。</div>
           <div><span class="pill">储能功率</span> 单台按 125 kW 计算，充放电量受箱变余量、可用电量和车辆需求限制。</div>
-          <div><span class="pill">储能调度</span> 理想模式每天最多两次循环，可在平段补电。实际模式只在首个谷段充电，随后选一个峰段或尖峰段放电。</div>
+          <div><span class="pill">储能调度</span> 理想模式每天最多两次循环，可在平段补电。实际模式只在首个谷段尽量充满，峰、尖峰按需放电。末峰后有价差才在平段放电，余电转入次日，当天增效可能为负。</div>
           <div><span class="pill">租金与运维</span> 租金按约定周期递增。运维费包括设备维护、人员、清分和保险等费用。</div>
           <div><span class="pill">敏感性分析</span> 每次只改变一项参数，对比回本期和首年净现金流。</div>
         </div>
@@ -408,13 +408,13 @@
   </div>
 
   
-  <script src="site-fit.js?v=20261225-cash-curve"></script>
-  <script src="settings.js?v=20261225-cash-curve"></script>
-<script src="legacy-export.js?v=20261225-cash-curve"></script>
-<script src="app.js?v=20261225-cash-curve"></script>
-  <script src="pptxgen.bundle.js?v=20261225-cash-curve"></script>
-  <script src="ppt-dashboard.js?v=20261225-cash-curve"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261225-cash-curve"></iframe></dialog><script src="admin-energy-client.js?v=20261225-cash-curve"></script>
+  <script src="site-fit.js?v=20261226-first-fill"></script>
+  <script src="settings.js?v=20261226-first-fill"></script>
+<script src="legacy-export.js?v=20261226-first-fill"></script>
+<script src="app.js?v=20261226-first-fill"></script>
+  <script src="pptxgen.bundle.js?v=20261226-first-fill"></script>
+  <script src="ppt-dashboard.js?v=20261226-first-fill"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261226-first-fill"></iframe></dialog><script src="admin-energy-client.js?v=20261226-first-fill"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
   <div class="scenario-head"><h2 id="scenarioHeading">方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
   <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为</button></div>
@@ -424,6 +424,6 @@
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261225-cash-curve"></script>
+<script src="scenarios-client.js?v=20261226-first-fill"></script>
 </body>
 </html>
