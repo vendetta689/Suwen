@@ -289,9 +289,9 @@ const PROVINCE_CONFIGS={};
 
 
     function getInputs() {
-      const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].filter(input=>!input.dataset.key.startsWith("vatRentYear")||input.value!=="").map(input => [input.dataset.key, Number(input.value) || 0]));
+      const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].map(input => [input.dataset.key, Number(input.value) || 0]));
       const selects = Object.fromEntries([...document.querySelectorAll("select[data-key]")].map(select => [select.dataset.key, select.value]));
-      return { ...MODEL_DEFAULTS, ...inputs, ...selects, ...(monthlyActive?{monthlyLoad:1}:{}) };
+      return { ...MODEL_DEFAULTS, ...inputs, ...selects, monthlyLoad:monthlyActive?1:0 };
     }
 
 
@@ -515,8 +515,8 @@ function initHourShareGroups(){
   }
   for(let i=0;i<12;i++)month.add(new Option(`${i+1}月`,String(i)));
   month.addEventListener('change',()=>{
-    if(monthlyActive)resetHourShares(true);
-    else sync();
+    if(monthlyActive)resetHourShares(false);
+    sync();
   });
   for(const field of hourly)field.addEventListener('input',()=>{monthlyActive=false;},true);
   fields.forEach(field=>field.addEventListener('input',showTotal));
@@ -593,6 +593,18 @@ function initHourShareGroups(){
 
       const avg = values => values.reduce((s, v) => s + v, 0) / Math.max(values.length, 1);
       const pct = value => `${fmt(value * 100, 1)}%`;
+      const storageOps = document.getElementById("storageOps");
+      const ratio = (rows, numerator, denominator) => {
+        const total = key => rows.reduce((s, y) => s + (key === "shiftedKwh" ? y.shiftedKwh : y.storageOps?.[key] ?? 0), 0);
+        return total(denominator) > 1e-7 ? pct(total(numerator) / total(denominator)) : "—";
+      };
+      const metrics = [
+        ["首谷充满率", "首谷结束时满电天数 / 有谷段天数", "fullDays", "valleyDays"],
+        ["峰段消纳率", "峰、尖峰放电量 / 可放电量", "peakKwh", "availableKwh"],
+        ["储能消纳率", "全天放电量 / 可放电量", "shiftedKwh", "availableKwh"]
+      ];
+      storageOps.innerHTML = '<tr><th>储能运营指标</th><th>首年</th><th>30年综合</th></tr>' +
+        metrics.map(([name, detail, a, b]) => `<tr><td>${name}<small>${detail}</small></td><td>${ratio([first], a, b)}</td><td>${ratio(r.rows, a, b)}</td></tr>`).join("");
       const utilizationRows = [
         ["光伏自用率", first.selfUse / Math.max(first.annualPv, 1), avg(r.rows.map(y => y.selfUse / Math.max(y.annualPv, 1))), "自用光伏电量 / 光伏发电量"],
         ["光伏余电率", first.exportKwh / Math.max(first.annualPv, 1), avg(r.rows.map(y => y.exportKwh / Math.max(y.annualPv, 1))), "余电上网电量 / 光伏发电量"],

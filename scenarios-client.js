@@ -1,7 +1,9 @@
 (()=>{
   const el=id=>document.getElementById(id),dialog=el('scenarioDialog');
   let selected=null,items=[],baseline='',busy=false,epoch=0;
-  const fingerprint=input=>JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a],[b])=>a.localeCompare(b))));
+  const fingerprint=input=>JSON.stringify(Object.fromEntries(Object.entries(input)
+    .filter(([key])=>input.monthlyLoad!==1||!/^hourShare\d+$/.test(key))
+    .sort(([a],[b])=>a.localeCompare(b))));
   const dirty=()=>baseline!==fingerprint(getInputs());
   const foreign=item=>item?.user_id&&item.user_id!==activeProfile?.user_id;
   const scope=()=>activeProfile?.role==='admin'&&el('scenarioScope').value==='all'?{scope:'all'}:{};

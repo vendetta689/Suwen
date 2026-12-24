@@ -118,9 +118,8 @@
             }
             if (el.tagName === "LABEL") {
               const control = el.querySelector("input, select");
-              if(el.closest("#rentRates") && control.value==="")return;
               const controlText = getText(control);
-              const label = (el.closest("#rentRates")?"租金进项税率（%）":"")+getText(el).replace(controlText, "").trim();
+              const label = getText(el).replace(controlText, "").trim();
               const value = control?.tagName === "SELECT" ? getText(control.selectedOptions[0]) : control?.value;
               y = drawText(`${label}: ${value ?? ""}`, x + 18, y, w - 36, { fontSize: 13, color: "#344054", lineHeight: 20 });
             }
