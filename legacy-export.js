@@ -157,9 +157,9 @@
             ctx.drawImage(chart,padding+leftWidth+gap,rightY,rightWidth,height);
             rightY+=height+8;
           }
-          panel.querySelectorAll("table").forEach((table, index) => {
+          panel.querySelectorAll("table:not([hidden])").forEach((table, index) => {
             const rows = rowsFromTable(table);
-            if (rows.length) rightY = drawTablePanel(index ? `${title} - table` : title, rows, padding + leftWidth + gap, rightY, rightWidth);
+            if (rows.length) rightY = drawTablePanel(table.getAttribute("aria-label") || (index ? `${title} - table` : title), rows, padding + leftWidth + gap, rightY, rightWidth);
           });
           const formula = panel.querySelector(".formula");
           if (formula) {

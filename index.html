@@ -115,7 +115,7 @@
     #exportPptBtn:hover { background:#d95718; }
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
-  <link rel="stylesheet" href="dashboard-trial.css?v=20261228-standard-load">
+  <link rel="stylesheet" href="dashboard-trial.css?v=20261229-load-compare">
 <style>
   .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
   .hour-band-header { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; }
@@ -123,9 +123,19 @@
   .hour-band-header select { width:auto; min-width:0; padding:4px 6px; }
   .hour-share-grid.hour-band-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
   .hour-share-toolbar.hour-band-actions { margin-top: 8px; flex-wrap: wrap; }
+  .sensitivity-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:18px 0 12px; }
+  .sensitivity-heading h2 { margin:0; }
+  #compareLoads { color:var(--brand); border-color:#efc7b5; padding:6px 10px; }
+  #loadComparison { margin-bottom:16px; }
+  #loadComparison [aria-current="true"] td { background:#fff3ea; color:#9c380a; font-weight:700; }
+  #loadComparison th { word-break:keep-all; overflow-wrap:normal; }
+  #loadComparison :is(th,td) { padding-inline:4px; }
+  #loadComparison :is(th,td):last-child { white-space:nowrap; }
+  #loadComparison span { display:inline-block; }
+  #loadCompareError { margin-bottom:12px; }
 </style>
-<link rel="stylesheet" href="scenarios.css?v=20261228-standard-load">
-<link rel="stylesheet" href="admin-energy.css?v=20261228-standard-load">
+<link rel="stylesheet" href="scenarios.css?v=20261229-load-compare">
+<link rel="stylesheet" href="admin-energy.css?v=20261229-load-compare">
 </head>
 <body>
   <section id="loginView" class="login-screen">
@@ -208,11 +218,11 @@
   <div class="hour-band-header">
     <strong>分时占比</strong>
     <select id="loadProfile" aria-label="充电分布方案">
-      <option value="1" title="峰 21% · 平 31% · 谷 48%">标准型</option>
-      <option value="3" title="峰 15% · 平 35% · 谷 50%">保守型</option>
-      <option value="4" title="峰 25% · 平 35% · 谷 40%">乐观型</option>
-      <option value="2">原始运营</option>
-      <option value="0">手动（全年）</option>
+      <option value="3" title="峰 15% · 平 35% · 谷 50%">低峰占比型</option>
+      <option value="1" selected title="峰 21% · 平 31% · 谷 48%">均衡型</option>
+      <option value="4" title="峰 25% · 平 35% · 谷 40%">高峰占比型</option>
+      <option value="2">运营数据参考</option>
+      <option value="0" title="自定义 · 全年通用">自定义</option>
     </select>
     <select id="hourBandMonth" aria-label="查看月份"></select>
   </div>
@@ -336,8 +346,16 @@
         <div class="panel content">
           <h2>储能策略对比</h2>
           <table><thead><tr><th>模式</th><th>首年增效</th><th>转移电量</th><th>循环率</th><th>说明</th></tr></thead><tbody id="storageCompareRows"></tbody></table>
-          <h2 style="margin-top:18px;">敏感性测算</h2>
-          <table><thead><tr><th>变量</th><th>变化</th><th>回本周期</th><th>首年净现金流</th></tr></thead><tbody id="sensitivityRows"></tbody></table>
+          <div class="sensitivity-heading">
+            <h2>敏感性测算</h2>
+            <button type="button" id="compareLoads" aria-expanded="false" aria-controls="loadComparison" hidden>对比负荷分布</button>
+          </div>
+          <div id="loadCompareError" class="warn" role="alert" hidden></div>
+          <table id="loadComparison" aria-label="负荷分布对比" hidden>
+            <thead><tr><th>情景 / 峰占比</th><th>首年<wbr>储能增效<br>（万元）</th><th>首年<wbr>电损成本<br>（万元）</th><th>回本周期</th></tr></thead>
+            <tbody id="loadCompareRows"></tbody>
+          </table>
+          <table aria-label="敏感性测算"><thead><tr><th>变量</th><th>变化</th><th>回本周期</th><th>首年净现金流</th></tr></thead><tbody id="sensitivityRows"></tbody></table>
         </div>
         <div class="panel content">
           <h2>电站运营成本</h2>
@@ -382,13 +400,13 @@
   </div>
 
   
-  <script src="site-fit.js?v=20261228-standard-load"></script>
-  <script src="settings.js?v=20261228-standard-load"></script>
-<script src="legacy-export.js?v=20261228-standard-load"></script>
-<script src="app.js?v=20261228-standard-load"></script>
-  <script src="pptxgen.bundle.js?v=20261228-standard-load"></script>
-  <script src="ppt-dashboard.js?v=20261228-standard-load"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261228-standard-load"></iframe></dialog><script src="admin-energy-client.js?v=20261228-standard-load"></script>
+  <script src="site-fit.js?v=20261229-load-compare"></script>
+  <script src="settings.js?v=20261229-load-compare"></script>
+<script src="legacy-export.js?v=20261229-load-compare"></script>
+<script src="app.js?v=20261229-load-compare"></script>
+  <script src="pptxgen.bundle.js?v=20261229-load-compare"></script>
+  <script src="ppt-dashboard.js?v=20261229-load-compare"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261229-load-compare"></iframe></dialog><script src="admin-energy-client.js?v=20261229-load-compare"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
   <div class="scenario-head"><h2 id="scenarioHeading">方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
   <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为</button></div>
@@ -398,6 +416,6 @@
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261228-standard-load"></script>
+<script src="scenarios-client.js?v=20261229-load-compare"></script>
 </body>
 </html>

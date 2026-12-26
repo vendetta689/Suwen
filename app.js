@@ -431,17 +431,84 @@ const PROVINCE_CONFIGS={};
 
 
 const sensitivityLabels=[['单枪日充电量','-10%'],['单枪日充电量','+10%'],['服务费','-0.10元'],['服务费','+0.10元'],['储能台数','-2台'],['储能台数','+2台'],['峰谷价差','扩大20%'],['土地首年成本','+20万']];
+function sensitivityInput(report){
+ // The profile picker has no data-key. Keep its mode, but omit private model constants.
+ return Object.fromEntries(Object.entries(report.result.x).filter(([key])=>
+  key==='province'||key==='monthlyLoad'||document.querySelector(`[data-key="${key}"]`)));
+}
+
+function initLoadComparison(){
+ const el=id=>document.getElementById(id);
+ const button=el('compareLoads'),table=el('loadComparison'),body=el('loadCompareRows'),error=el('loadCompareError');
+ const peakShares=new Map([[3,15],[1,21],[4,25]]);
+ button.hidden=false;
+ function toggle(open){
+  table.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+  button.textContent=open?'收起负荷对比':'对比负荷分布';
+ }
+ function row(mode,result,current){
+  const first=result.rows[0],tr=document.createElement('tr');
+  if(current)tr.setAttribute('aria-current','true');
+  const option=el('loadProfile').querySelector(`option[value="${mode}"]`);
+  const label=tr.insertCell();
+  label.textContent=option.textContent;
+  if(current)label.setAttribute('aria-label','当前方案：'+option.textContent);
+  if(peakShares.has(mode)){
+   const share=document.createElement('span');
+   share.textContent=peakShares.get(mode)+'%';
+   label.title=option.title;
+   label.append(' ',share);
+  }
+  tr.insertCell().textContent=fmt(first.storageGain,2);
+  tr.insertCell().textContent=fmt(first.baseCost-first.electricityIncome,2);
+  tr.insertCell().textContent=result.payback==null?'未回本':fmt(result.payback,2)+' 年';
+  return tr;
+ }
+ button.addEventListener('click',async()=>{
+  const report=serverReport,revision=requestNumber;
+  if(!report||button.disabled)return;
+  if(body.childElementCount){toggle(table.hidden);return;}
+  const current=()=>serverReport===report&&requestNumber===revision;
+  const input=sensitivityInput(report),modes=[...peakShares.keys()];
+  if(!peakShares.has(input.monthlyLoad))modes.unshift(input.monthlyLoad);
+  button.disabled=true;
+  button.textContent='对比中…';
+  error.hidden=true;
+  try{
+   const rows=[];
+   for(const mode of modes){
+    const active=mode===input.monthlyLoad;
+    // Reuse the active result and run the other scenarios one at a time.
+    const result=active?report.result:(await api('calculate',{input:{...input,monthlyLoad:mode}})).result;
+    if(!current())return;
+    rows.push(row(mode,result,active));
+   }
+   body.replaceChildren(...rows);
+   toggle(true);
+  }catch(e){
+   if(current()){error.textContent='负荷对比失败：'+e.message;error.hidden=false;button.textContent='重试负荷对比';}
+  }finally{
+   if(current())button.disabled=false;
+  }
+ });
+ return ready=>{
+  button.disabled=!ready;
+  if(!ready){toggle(false);body.replaceChildren();error.hidden=true;}
+ };
+}
+
 function renderSensitivity(){
  const root=document.getElementById('sensitivityRows');root.replaceChildren();
  sensitivityLabels.forEach(([name,change],index)=>{
   const tr=document.createElement('tr'),result=serverReport?.sensitivity[index];
-  for(const value of [name,change,result?(result.payback?fmt(result.payback,1)+' 年':'未回本'):'未测算',result?wan(result.rows[0].net):'—']){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+  for(const value of [name,change,result?(result.payback?fmt(result.payback,2)+' 年':'未回本'):'未测算',result?wan(result.rows[0].net):'—']){const td=document.createElement('td');td.textContent=value;tr.append(td);}
   const cell=tr.lastChild,button=document.createElement('button');button.type='button';button.textContent=result?'重新测算':'测算此项';button.title=name+' '+change;button.style.marginLeft='8px';
   button.addEventListener('click',async()=>{
    const report=serverReport,revision=requestNumber;if(!report)return;
    root.querySelectorAll('button').forEach(b=>b.disabled=true);button.textContent='计算中…';
    try{
-    const input=Object.fromEntries(Object.entries(report.result.x).filter(([key])=>key==='province'||document.querySelector(`[data-key="${key}"]`)));
+    const input=sensitivityInput(report);
     const r=await api('calculate-sensitivity',{input,index});
     if(serverReport!==report||revision!==requestNumber)return;
     report.sensitivity[index]=r;renderSensitivity();
@@ -513,7 +580,7 @@ function initHourShareGroups(){
     const inputs=getInputs();
     const source=PROVINCE_CONFIGS[inputs.province]?.sampleTypes?.[Number(month.value)];
     const ref=['anhui','sichuan'].includes(inputs.province)?'江苏参考 · ':'';
-    profile.title=inputs.monthlyLoad===2?ref+(source||'原始运营'):profile.selectedOptions[0].title;
+    profile.title=inputs.monthlyLoad===2?ref+(source||'运营数据参考'):profile.selectedOptions[0].title;
     types=matrices.get(inputs.province)?.[Number(month.value)];
     const key=types?JSON.stringify([inputs.province,month.value,hourly.map(field=>field.value)]):null;
     if(key!==null&&key===signature)return;
@@ -624,8 +691,8 @@ function initHourShareGroups(){
       };
       const metrics = [
         ["首谷充满率", "首谷结束时满电天数 / 有谷段天数", "fullDays", "valleyDays"],
-        ["峰段消纳率", "峰、尖峰放电量 / 可放电量", "peakKwh", "availableKwh"],
-        ["储能消纳率", "全天放电量 / 可放电量", "shiftedKwh", "availableKwh"]
+        ["峰段放电率", "峰、尖峰放电量 / 可放电量", "peakKwh", "availableKwh"],
+        ["全天放电率", "全天放电量 / 可放电量", "shiftedKwh", "availableKwh"]
       ];
       storageOps.innerHTML = '<tr><th>储能运营指标</th><th>首年</th><th>30年综合</th></tr>' +
         metrics.map(([name, detail, a, b]) => `<tr><td>${name}<small>${detail}</small></td><td>${ratio([first], a, b)}</td><td>${ratio(r.rows, a, b)}</td></tr>`).join("");
@@ -682,7 +749,8 @@ function initHourShareGroups(){
 let serverReport=null, activeProfile=null, session=null, accounts=[], timer, requestNumber=0;
 const sessionKey='suwen-secure-session';
 const status=message=>{document.getElementById('calculationStatus').textContent=message;};
-function exportReady(ready){for(const id of ['exportPptBtn','exportScreenshotBtn'])document.getElementById(id).disabled=!ready;if(!ready)window.clearChargingOnly?.();}
+const loadComparisonReady=initLoadComparison();
+function exportReady(ready){for(const id of ['exportPptBtn','exportScreenshotBtn'])document.getElementById(id).disabled=!ready;loadComparisonReady(ready);if(!ready)window.clearChargingOnly?.();}
 function currentUser(){return activeProfile?.username||'';}
 function currentAccount(){return activeProfile;}
 function isAdminAccount(){return activeProfile?.role==='admin';}
