@@ -103,6 +103,18 @@
     #storageOps td:not(:first-child){font-weight:700;font-variant-numeric:tabular-nums;color:#174d88;white-space:nowrap}
     #storageOps small{display:block;font-size:12px;color:#556980;line-height:1.55;font-weight:400;white-space:normal}
     #storageOps td:first-child{white-space:normal}
+    #dailyArbitrage{margin-bottom:16px;table-layout:fixed;font-variant-numeric:tabular-nums}
+    #dailyArbitrage :is(th,td){text-align:left;padding:8px 10px}
+    #dailyArbitrage th{color:#475f7b;background:#f3f6fa;font-weight:500}
+    #dailyArbitrage td{font-size:16px;font-weight:700;color:#193451}
+    #dailyArbitrage small{font-size:12px;color:#566c86;font-weight:400;white-space:nowrap}
+    #dailyArbitrage .share{display:block;color:#19569f;font-weight:700}
+    #dailyArbitrage .peak{color:#b14308}
+    @media(max-width:600px){
+      #dailyArbitrage :is(th,td){padding:6px 3px}
+      #dailyArbitrage td{font-size:14px}
+      #dailyArbitrage th{font-size:12px}
+    }
     #cashPlot{overflow-x:auto;margin:10px 0 16px}
     #cashPlot canvas{min-width:760px;width:100%;display:block}
   </style>
@@ -115,7 +127,7 @@
     #exportPptBtn:hover { background:#d95718; }
     input:focus, select:focus { border-color:#f46b25; outline:2px solid rgba(244,107,37,.15); }
   </style>
-  <link rel="stylesheet" href="dashboard-trial.css?v=20261229-load-compare">
+  <link rel="stylesheet" href="dashboard-trial.css?v=20261230-daily-storage">
 <style>
   .hour-band-panel { border-top: 1px solid var(--line, #dbe2eb); padding-top: 8px; margin: 0 0 12px; }
   .hour-band-header { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; }
@@ -134,8 +146,8 @@
   #loadComparison span { display:inline-block; }
   #loadCompareError { margin-bottom:12px; }
 </style>
-<link rel="stylesheet" href="scenarios.css?v=20261229-load-compare">
-<link rel="stylesheet" href="admin-energy.css?v=20261229-load-compare">
+<link rel="stylesheet" href="scenarios.css?v=20261230-daily-storage">
+<link rel="stylesheet" href="admin-energy.css?v=20261230-daily-storage">
 </head>
 <body>
   <section id="loginView" class="login-screen">
@@ -365,7 +377,8 @@
 
       <div class="panel content">
         <h2>光伏与储能增效</h2>
-          <table><thead><tr><th>指标</th><th>首年</th><th>30年累计</th></tr></thead><tbody id="energyRows"></tbody><tbody id="storageOps"></tbody></table>
+          <table id="dailyArbitrage" aria-label="首年储能套利（日均）" hidden></table>
+          <table aria-label="光伏与储能增效"><thead><tr><th>指标</th><th>首年</th><th>30年累计</th></tr></thead><tbody id="energyRows"></tbody><tbody id="storageOps"></tbody></table>
           <p class="muted">每日可放电量为当日放电量加日末余电可输出的电量，已扣除放电损耗。30 年综合值按累计天数或累计电量计算。</p>
       </div>
       <div class="panel content" id="cashPanel">
@@ -390,7 +403,8 @@
           <div><span class="pill">分时电价</span> 各省按月份和时段计价。手动修改的电价优先。</div>
           <div><span class="pill">充电分布</span> 24 小时占比合计不足或超过 100% 时，按比例折算。</div>
           <div><span class="pill">储能功率</span> 单台按 125 kW 计算，充放电量受箱变余量、可用电量和车辆需求限制。</div>
-          <div><span class="pill">储能调度</span> 理想模式每天最多两次循环，可在平段补电。实际模式只在首个谷段尽量充满，峰、尖峰按需放电。末峰后有价差才在平段放电，余电转入次日，当天增效可能为负。</div>
+          <div><span class="pill">储能调度</span> 理想调度每天最多两次循环，可在平段补电。实际运营仅在首谷充电，优先满足峰和尖峰负荷，剩余电量从当天最后一个平段往前安排。负荷或功率不足时，未放出的电量留到次日。</div>
+          <div><span class="pill">储能套利</span> 放电量按实际供给充电桩的电量计算。电价差为放电均价减充电均价，分别按电量加权。每度净增效为储能增效除以放电量，已计电损和充放电损耗，不含服务费。</div>
           <div><span class="pill">租金与运维</span> 租金按约定周期递增。运维费包括设备维护、人员、清分和保险等费用。</div>
           <div><span class="pill">敏感性分析</span> 每次只改变一项参数，对比回本期和首年净现金流。</div>
         </div>
@@ -400,13 +414,13 @@
   </div>
 
   
-  <script src="site-fit.js?v=20261229-load-compare"></script>
-  <script src="settings.js?v=20261229-load-compare"></script>
-<script src="legacy-export.js?v=20261229-load-compare"></script>
-<script src="app.js?v=20261229-load-compare"></script>
-  <script src="pptxgen.bundle.js?v=20261229-load-compare"></script>
-  <script src="ppt-dashboard.js?v=20261229-load-compare"></script>
-<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261229-load-compare"></iframe></dialog><script src="admin-energy-client.js?v=20261229-load-compare"></script>
+  <script src="site-fit.js?v=20261230-daily-storage"></script>
+  <script src="settings.js?v=20261230-daily-storage"></script>
+<script src="legacy-export.js?v=20261230-daily-storage"></script>
+<script src="app.js?v=20261230-daily-storage"></script>
+  <script src="pptxgen.bundle.js?v=20261230-daily-storage"></script>
+  <script src="ppt-dashboard.js?v=20261230-daily-storage"></script>
+<dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261230-daily-storage"></iframe></dialog><script src="admin-energy-client.js?v=20261230-daily-storage"></script>
 <dialog id="scenarioDialog" aria-labelledby="scenarioHeading">
   <div class="scenario-head"><h2 id="scenarioHeading">方案库</h2><button type="button" id="scenarioClose" aria-label="关闭方案库">关闭</button></div>
   <div class="scenario-editor"><label>项目名称<input id="scenarioName" maxlength="80" autocomplete="off"></label><button type="button" id="scenarioSave" class="primary-btn">保存当前参数</button><button type="button" id="scenarioCopy">另存为</button></div>
@@ -416,6 +430,6 @@
   <div class="scenario-table"><table><thead><tr><th>项目名称</th><th>所属账号</th><th>省份</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
 </dialog>
 
-<script src="scenarios-client.js?v=20261229-load-compare"></script>
+<script src="scenarios-client.js?v=20261230-daily-storage"></script>
 </body>
 </html>

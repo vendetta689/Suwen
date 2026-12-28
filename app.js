@@ -676,7 +676,7 @@ function initHourShareGroups(){
 
       const storageCycleRate = shiftedKwh => shiftedKwh / Math.max(first.storageCycleKwh * 365, 1);
       document.getElementById("storageCompareRows").innerHTML = [
-        [r.x.storageStrategy==="practical"?"实际运营":"理想调度", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"首谷尽量充满，峰时按需放电，末峰后可平放，余电结转":"谷段优先，允许平段补电；最多两次等效循环"],
+        [r.x.storageStrategy==="practical"?"实际运营":"理想调度", first.ruleStorageGain, first.ruleShiftedKwh, r.x.storageStrategy==="practical"?"首谷充满优先，峰段优先放电，平段消纳剩余电量":"谷段优先，允许平段补电；最多两次等效循环"],
         ["原表策略", first.autoStorageGain, first.autoShiftedKwh, "仅供对比，不计入净现金流"]
       ].map(([name, gain, shift, note]) => `<tr><td>${name}</td><td>${wan(gain)}</td><td>${fmt(shift / 10000, 1)} 万kWh</td><td>${fmt(storageCycleRate(shift) * 100, 1)}%</td><td class="muted">${note}</td></tr>`).join("");
 
@@ -685,6 +685,18 @@ function initHourShareGroups(){
       const avg = values => values.reduce((s, v) => s + v, 0) / Math.max(values.length, 1);
       const pct = value => `${fmt(value * 100, 1)}%`;
       const storageOps = document.getElementById("storageOps");
+      const daily = document.getElementById("dailyArbitrage");
+      daily.hidden = !(r.x.batteryUnits * r.x.batteryKwh > 0);
+      const delivered = first.shiftedKwh, peak = first.storageOps.peakKwh, gain = first.storageGain * 10000;
+      const quantity = kwh => fmt(kwh / 365, 1) + " <small>度</small>";
+      const share = (kwh, style) => '<small class="share ' + style + '">' + (delivered > 1e-7 ? pct(kwh / delivered) : "—") + '</small>';
+      const price = value => Number.isFinite(value) ? fmt(value, 4) + " <small>元/度</small>" : "—";
+      const flat = Math.max(0, delivered - peak);
+      daily.innerHTML = `
+        <tr><th>首年日均套利电量</th><th>峰段放电（含尖峰）</th><th>平段放电</th></tr>
+        <tr><td>${quantity(delivered)}</td><td>${quantity(peak)}${share(peak,"peak")}</td><td>${quantity(flat)}${share(flat,"")}</td></tr>
+        <tr><th>日均储能增效</th><th>充放电均价差</th><th>每度净增效</th></tr>
+        <tr><td>${fmt(gain / 365, 2)} <small>元</small></td><td>${price(first.storageOps.spread)}</td><td>${price(delivered > 1e-7 ? gain / delivered : null)}</td></tr>`;
       const ratio = (rows, numerator, denominator) => {
         const total = key => rows.reduce((s, y) => s + (key === "shiftedKwh" ? y.shiftedKwh : y.storageOps?.[key] ?? 0), 0);
         return total(denominator) > 1e-7 ? pct(total(numerator) / total(denominator)) : "—";

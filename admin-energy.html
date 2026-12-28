@@ -4,9 +4,14 @@
 body{font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:#f5f5f5}
 .band{padding:16px;margin-bottom:16px;border:0;box-shadow:none}
 .kpis{gap:16px}h2{font-size:16px}.note{font-size:13px;line-height:1.65}th,td{font-variant-numeric:tabular-nums}
+#strategyDetail{width:auto;max-width:100%}
+#inventory{margin-bottom:22px}.daily .metric:nth-child(2){border-color:#ef762b}.daily .metric:nth-child(3){border-color:#4270a8}
+#dailyLog summary{cursor:pointer;color:#1e528e;padding:8px 0;font-weight:600}
+#dailyLog .scroll{max-height:350px}#dailyLog th{position:sticky;top:0;background:#f2f6fb;text-align:right}
+@media(max-width:850px){#inventory .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#inventory .metric{padding:3px 8px}#inventory .metric strong{font-size:18px}}
 @media(max-width:600px){.band{padding:8px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style><header><div><h1>分时电力分析</h1><p>分时电价、供电来源和光储增效</p></div><span class="tag">管理员</span></header><p id="empty" style="padding:24px">请从管理员账号的“分时电力分析”入口打开。</p><main hidden>
-<section class="band"><h2>两种储能策略的首年增效</h2><div class="kpis" id="strategySummary"></div><details><summary>12 个月增效差异</summary><div class="scroll"><table id="strategyMonths"></table></div></details><label>查看策略 <select id="strategyDetail"><option value="ideal">理想 · 最多两充两放</option><option value="practical">实际 · 首谷补满，余电结转</option></select></label></section><section class="band"><div class="heading"><h2>全年分时电价</h2><div class="legend" id="legend"></div></div><p class="note">电价单位：元/kWh。颜色表示电价时段。</p><div class="scroll"><table class="matrix" id="matrix"></table></div></section>
+<section class="band"><h2>两种储能策略的首年增效</h2><div class="kpis" id="strategySummary"></div><details><summary>12 个月增效差异</summary><div class="scroll"><table id="strategyMonths"></table></div></details><label>查看策略 <select id="strategyDetail"><option value="ideal">理想 · 最多两充两放</option><option value="practical">实际 · 峰优先，平补放</option></select></label></section><section class="band"><div class="heading"><h2>全年分时电价</h2><div class="legend" id="legend"></div></div><p class="note">电价单位：元/kWh。颜色表示电价时段。</p><div class="scroll"><table class="matrix" id="matrix"></table></div></section>
 <section class="band"><div class="heading"><h2 id="detailTitle"></h2><div class="controls" style="margin:0"><label>月份<select id="month"></select></label><label>小时<select id="hour"></select></label></div></div><p id="selectedInfo"></p><div class="kpis" id="metrics"></div><div class="detail"><div><div class="scroll"><svg class="flow" id="flow" viewBox="0 0 720 355" role="img" aria-label="所选时段电力流向"></svg></div><p class="priority note">优先级：光伏先满足充电桩；剩余负荷按省级规则由储能放电承担，再由电网补足。储能充电另计电网购电，余光按省份规则上网。光伏不向储能充电。</p></div><div><h2>该时段购电成本与光储增效 · 元</h2><div class="formula" id="profit"></div><p class="note">储能增效为放电节省的电费减去充电成本。充电时可能为负，需合并放电时段看。光储增效不含服务费。</p><p class="note" id="balance"></p></div></div></section>
 <section class="band"><div id="inventory" hidden></div><h2>代表日逐时购电成本与光储增效</h2><p class="note">电量：kWh，金额：元。购电成本含 8% 电损。光伏增效含余电上网收入。</p><div class="scroll"><table id="hours"></table></div></section>
 <section class="band"><h2>04 / 与现有年度模型闭合核对</h2><div class="kpis" id="annual"></div><p class="note" id="closure"></p><p class="note">全年充电量按月均分，再除以当月天数；因此代表日用电量可能与输入的场站日充电量略有差异。首年光伏衰减、储能衰减、充放电规则、购电损耗均直接沿用当前模型。全年金额为各月代表日金额乘当月天数后求和。仅核对光储增效与购电成本，不计充电收入、运维、租金及税费，不等同于净现金流。</p></section>
@@ -18,6 +23,28 @@ const $=id=>document.getElementById(id),n=(v,d=1)=>Number(v).toLocaleString('zh-
 
 
 let energyVariants=null;
+function dailyBreakdown(metric,rows,daily){
+ const sum=key=>rows.reduce((v,r)=>v+r[key],0);
+ const volume=sum('discharge'),charge=sum('charge'),gain=sum('storageGain');
+ const peak=rows.reduce((v,r)=>v+(['peak','sharp'].includes(r.type)?r.discharge:0),0);
+ const percent=(part,total)=>total>1e-7?n(100*part/total,1)+'%':'—';
+ const price=value=>Number.isFinite(value)?n(value,4):'—';
+ const net=(g,kwh)=>price(kwh>1e-7?g/kwh:null);
+ const spread=volume>1e-7&&charge>1e-7?state.x.chargeLoss*(sum('storageDischargeSaving')/volume-sum('storageChargeCost')/charge):null;
+ const overview='<div class="kpis daily">'+
+  metric('日均套利电量',n(volume),'度','日均储能增效 '+n(gain,2)+' 元')+
+  metric('峰段放电（含尖峰）',percent(peak,volume),'','日均 '+n(peak)+' 度')+
+  metric('平段放电',percent(volume-peak,volume),'','日均 '+n(volume-peak)+' 度')+
+  metric('充放电均价差',price(spread),'元/度','每度净增效 '+net(gain,volume)+' 元')+'</div>';
+ if(!daily?.length)return overview;
+ const body=daily.map((d,i)=>{
+  const kwh=d.peakKwh+d.flatKwh;
+  const cells=[(i+1)+' 日',n(kwh),n(d.peakKwh),percent(d.peakKwh,kwh),n(d.flatKwh),percent(d.flatKwh,kwh),price(d.spread),net(d.gain,kwh),n(d.gain,2),n(d.closingSoc)];
+  return '<tr>'+cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+ }).join('');
+ return overview+'<details id="dailyLog"><summary>逐日套利明细 · '+(month+1)+' 月（'+daily.length+' 天）</summary>'+
+  '<div class="scroll"><table><thead><tr><th>日期</th><th>放电（度）</th><th>峰含尖（度）</th><th>峰占比</th><th>平（度）</th><th>平占比</th><th>均价差（元/度）</th><th>净增效（元/度）</th><th>增效（元）</th><th>日末余电（度）</th></tr></thead><tbody>'+body+'</tbody></table></div></details>';
+}
 function drawStrategyComparison(metric){
  const both=energyVariants||state?.variants;
  if(!both)return;
@@ -30,16 +57,19 @@ function drawStrategyComparison(metric){
  }).join('')+'</tbody>';
  $('strategyDetail').value=state.x.storageStrategy||'ideal';
  const box=$('inventory'),s=state.inventory?.[month];
+ const wasOpen=$('dailyLog')?.open;
  box.hidden=!s;
  box.innerHTML='';
  if(s){
   const filled=s.firstValleyEnd>=0?n(state.rows[month][s.firstValleyEnd].soc):'无谷段';
-  box.innerHTML='<h2>'+ (month+1) +'月实际运营 · 每天首谷补电，余电结转</h2><div class="kpis">'+
+  box.innerHTML='<h2>'+ (month+1) +'月实际运营 · 首谷充电，峰段优先，平段补放</h2>'+
+   dailyBreakdown(metric,state.rows[month],s.daily)+'<div class="kpis">'+
    metric('月初余电',n(s.openingSoc),'kWh','首日零点，承接上月')+
    metric('首谷结束时平均余电',filled,'kWh','可用容量 '+n(s.capacity)+' kWh · 充满 '+s.fullDays+'/'+MONTH_DAYS[month]+' 天')+
    metric('当月首日储能增效',n(s.firstDayGain,2),'元','全月增效为负的天数：'+s.negativeDays+' 天')+
-   metric('月末余电',n(s.closingSoc),'kWh','转入下月，不计放电收益')+
-   '</div><p class="note">逐时明细为当月各天的平均值。首谷按功率和箱变余量补电，峰、尖峰按需放电，最后一个峰段后有利差才在平段放电。</p>';
+   metric('月末余电',n(s.closingSoc),'kWh',s.closingSoc>1e-7?'未能放完，转入下月':'月末已放完')+
+   '</div><p class="note">按本月代表日负荷逐日模拟。峰段用不完的电量，从当天最后一个平段往前安排。每度净增效按扣除充电购电成本后的储能增效除以放电量计算。</p>';
+  if(wasOpen&&$('dailyLog'))$('dailyLog').open=true;
  }
 }
 
