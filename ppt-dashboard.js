@@ -1,4 +1,4 @@
-// Approved one-page cost and sensitivity layout. Display-only: all results come from the authenticated server report.
+// One-page dashboard. Figures and the cash-flow curve come from the displayed report.
 (()=>{const button=document.getElementById('exportPptBtn');button.addEventListener('click',async()=>{button.disabled=true;try{
 if(typeof PptxGenJS==='undefined')throw new Error('PPT组件未加载');if(!serverReport)throw new Error('请先等待测算完成');
 const report=serverReport,r=report.result,x=r.x,y=r.rows[0],n=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d}):'--';
@@ -13,7 +13,7 @@ function text(v,x,y,w,h,size=17,fill=ink,bold=false,align='left'){if(compact){y=
 function curve(points,fill){for(let j=1;j<points.length;j++){const [x1,y1]=points[j-1],[x2,y2]=points[j];s.addShape(ppt.ShapeType.line,{x:(gx+x1)/120,y:(gy+Math.min(y1,y2))/120,w:Math.max(x2-x1,.0001)/120,h:Math.abs(y2-y1)/120,flipV:y2<y1,line:{color:color(fill),width:1.1,beginArrowType:'none',endArrowType:'none'}});}}
 function rows(items,x,y,w,gap=28,size=16){items.forEach(([a,b,red],i)=>{text(a,x,y+i*gap,w*.45,gap-3,size,red?'#D53434':muted);text(b,x+w*.45,y+i*gap,w*.55,gap-3,size,red?'#D53434':ink,true,'right');});}
 rect(0,0,1600,9,orange,orange,false);text('光储充场站投资测算',38,27,900,45,30,ink,true);text(province+' | '+new Date().toLocaleDateString('zh-CN')+' | 首年测算',1050,37,510,24,16,muted,false,'right');
-const metrics=[['静态回本周期',n(r.payback,2)+' 年'],['首年净现金流',n(y.net)+' 万元'],['总建设成本',n(r.costs.total)+' 万元'],['首年光储增效',n(y.pvGain+y.storageGain)+' 万元'],['品牌年收入',n(x.brandIncome)+' 万元']];
+const metrics=[['静态回本周期',r.payback==null?'未回本':n(r.payback,2)+' 年'],['首年净现金流',n(y.net)+' 万元'],['总建设成本',n(r.costs.total)+' 万元'],['首年光储增效',n(y.pvGain+y.storageGain)+' 万元'],['品牌年收入',n(x.brandIncome)+' 万元']];
 metrics.forEach(([a,b],i)=>{const xx=38+i*308;rect(xx,92,292,105);if(i===4){
  text(a,xx+14,105,132,22,13,muted);text(b,xx+14,134,132,31,23,ink,true);
  text('首年土地成本',xx+150,105,132,22,13,muted);text(n(y.landCost)+' 万元',xx+150,134,132,31,23,ink,true);
@@ -42,7 +42,13 @@ rows([['光伏年发电 / 日均发电',`${n(y.annualPv/10000,2)} 万kWh / ${n(y
 text('每度收益均按场站全年充电量折算',872,666,660,18,12,muted);
 compact=false;
 rect(38,600,795,248);text('24小时充电比例与光储增效',60,612,600,25,18,ink,true);
-rect(850,642,712,206);text('敏感性分析',872,654,430,25,18,ink,true);
+rect(850,642,712,206);
+text('20 年累计净现金流（万元）',872,651,335,25,18,ink,true);
+const endBalance=r.rows[19].cumulative;
+text('第 20 年末 '+n(endBalance,2)+' 万元',1208,651,330,25,16,endBalance<0?'#BF480D':'#325F9C',true,'right');
+const plot=drawCashCurve(r,cashFlowEvents(r).events,true);
+s.addImage({data:plot.toDataURL('image/png'),x:866/120,y:677/120,w:680/120,h:680*plot.height/plot.width/120,
+  altText:'建设期至第 20 年累计净现金流，单位万元',objectName:'累计净现金流'});
 const gx=92,gy=667,gw=365,gh=100,types=priceTypeMatrix(x)[0];
 for(let h=0;h<24;h++){const col={peak:'#FFF0E5',valley:'#EAF6F1',flat:'#F0F4F8'}[types[h]]||'#F0F4F8';rect(gx+h*gw/24,gy,gw/24,gh,col,col,false);}
 const max=Math.max(...report.pptScenarios.flatMap(a=>a.shares))*1.08,colors=['#F3702B','#397AAB','#16977C','#9266B1'];
@@ -53,12 +59,8 @@ text('每小时占全天电量 · 底色为1月峰平谷时段',60,639,730,18,11
 text('情景',490,657,65,22,12,muted);text('光伏',553,657,70,22,12,muted,false,'right');text('储能',634,657,80,22,12,muted,false,'right');text('合计',727,657,80,22,12,muted,false,'right');
 report.pptScenarios.forEach((a,i)=>{const yy=688+i*29;if(i===0)rect(486,yy,326,27,'#FFF2E9','#FFF2E9',false);text(a.name,490,yy,65,24,14,colors[i],true);text(n(a.pv),553,yy,70,24,14,ink,true,'right');text(n(a.storage),634,yy,80,24,14,ink,true,'right');text(n(a.pv+a.storage),727,yy,80,24,14,i===0?orange:ink,true,'right');});
 text('金额：万元/年；总充电量及配置不变',490,813,320,20,11,muted);
-const maxTick=Math.ceil(max*100/5)*5;
 for(const tick of [0,5,10,15])if(tick<max*100)text(tick+'%',44,gy+gh-tick/100/max*gh-8,52,18,10,muted);
-text('变量',872,686,176,19,12,muted);text('变化',1045,686,135,19,12,muted);text('回本年限',1184,686,135,19,12,muted,false,'right');text('首年净现金流',1332,686,204,19,12,muted,false,'right');
-const sensitivityLabels=[['单枪日充电量','−10%'],['单枪日充电量','+10%'],['服务费','−0.10元'],['服务费','+0.10元'],['储能台数','−2台'],['储能台数','+2台'],['峰谷价差','扩大20%'],['土地首年成本','+20万元']];
-report.sensitivity.forEach((a,i)=>{const yy=708+i*16.5;rect(868,yy,672,16.5,i%2?'#FFFFFF':'#F5F7FA','#F5F7FA',false);text(sensitivityLabels[i][0],872,yy,176,16,12,ink);text(sensitivityLabels[i][1],1045,yy,135,16,12,muted);if(!a){text('未测算',1184,yy,135,16,12,muted,false,'right');text('未测算',1332,yy,204,16,12,muted,false,'right');return;}text(a.payback===null?'未回本':n(a.payback,2)+' 年',1184,yy,135,16,12,ink,true,'right');text(n(a.rows[0].net)+' 万元',1332,yy,204,16,12,a.rows[0].net>=y.net?'#138C70':'#B04D42',true,'right');});
-text('品牌收入计入第 2 至 7 年。建设投资不含租金和运维费。敏感性分析每次只改变一项参数。',42,863,1510,21,13,muted);
+text('品牌收入计入第 2 至 7 年。建设投资不含租金和运维费。现金流图展示前 20 年，回本周期按 30 年测算。',42,863,1510,21,13,muted);
 
 await ppt.writeFile({fileName:'场站投资测算看板-'+province+'.pptx'});
 }catch(error){console.error(error);alert('导出PPT失败：'+(error.message||error));}finally{button.disabled=!serverReport;}});})();

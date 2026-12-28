@@ -369,18 +369,40 @@ const PROVINCE_CONFIGS={};
       resetHourShares(false);
     }
 
-    function drawCashCurve(r,events) {
-      const chart=document.getElementById("cashCurve"),ctx=chart.getContext("2d");
+    function cashFlowEvents(r) {
+      const events=new Map();
+      let previous=-r.costs.total, recoveries=0;
+      for(const y of r.rows){
+        if(previous<0 && y.cumulative>=0){
+          const elapsed=y.year-1+(-previous)/y.net;
+          const name=++recoveries===1?"首次回本":"第 "+recoveries+" 次回本";
+          events.set(y.year,{name,when:fmt(elapsed,2)+" 年",detail:name+" "+fmt(elapsed,2)+" 年（约第 "+Math.ceil(elapsed*12-1e-9)+" 个月）"});
+        }else if(previous>=0 && y.cumulative<0 && recoveries){
+          const reason=y.replacementCost>0?"设备更换支出 "+fmt(y.replacementCost,2)+" 万元，":"";
+          events.set(y.year,{negative:true,name:"累计转负",when:"缺口 "+fmt(-y.cumulative,2)+" 万",
+            detail:"第 "+y.year+" 年"+reason+"年末累计缺口 "+fmt(-y.cumulative,2)+" 万元"});
+        }
+        previous=y.cumulative;
+      }
+      return {events,recoveries};
+    }
+
+    function drawCashCurve(r,events,slide=false) {
+      const chart=slide?document.createElement("canvas"):document.getElementById("cashCurve");
+      // The slide uses its own editable title and year-end balance above the plot.
+      if(slide){chart.width=2000;chart.height=496;}
+      const ctx=chart.getContext("2d");
       const series=[-r.costs.total,...r.rows.slice(0,20).map(row=>row.cumulative)];
       const lo=Math.min(0,...series),hi=Math.max(0,...series);
       const unit=Math.pow(10,Math.floor(Math.log10(Math.max(1,hi-lo)/4)));
       const tick=Math.ceil(Math.max(1,hi-lo)/4/unit)*unit;
       const bottom=Math.floor(lo/tick)*tick,top=Math.ceil(hi/tick)*tick||tick;
       const x=i=>92+i*43.5,y=v=>244-(v-bottom)/(top-bottom)*188,zero=y(0);
-      ctx.setTransform(2,0,0,2,0,0);
+      ctx.setTransform(2,0,0,2,0,slide?-80:0);
       ctx.fillStyle="#fff";ctx.fillRect(0,0,1000,288);
       function label(text,a,b,color,align="left",bold=false){
-        ctx.fillStyle=color;ctx.textAlign=align;ctx.font=(bold?"600 ":"")+"14px Microsoft YaHei, sans-serif";
+        const size=slide?(bold?20:17):14;
+        ctx.fillStyle=color;ctx.textAlign=align;ctx.font=(bold?"600 ":"")+size+"px Microsoft YaHei, sans-serif";
         ctx.fillText(text,a,b);
       }
       function line(a,b,c,d,color,width=1){
@@ -389,8 +411,10 @@ const PROVINCE_CONFIGS={};
       function dot(a,b,color,size){
         ctx.beginPath();ctx.arc(a,b,size,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
       }
-      label("累计净现金流（万元）",12,23,"#203451","left",true);
-      label("第 20 年末  "+fmt(series[20],2)+" 万元",962,23,"#203451","right",true);
+      if(!slide){
+        label("累计净现金流（万元）",12,23,"#203451","left",true);
+        label("第 20 年末  "+fmt(series[20],2)+" 万元",962,23,"#203451","right",true);
+      }
       const blue="#325f9c",orange="#bf480d",red="#b53d36";
       for(let k=bottom;k<=top+tick*.001;k+=tick){
         line(x(0),y(k),x(20),y(k),"#e5eaf0");
@@ -419,14 +443,16 @@ const PROVINCE_CONFIGS={};
         }else{
           dot(a,b,"#fff",6);dot(a,b,color,4.5);
         }
-        const mid=Math.min(905,Math.max(160,a));
-        lane=mid-last<160?(lane+1)%3:0;last=mid;
+        const half=slide?106:75;
+        const mid=Math.min(slide?884:905,Math.max(slide?195:160,a));
+        lane=mid-last<2*half+10?(lane+1)%3:0;last=mid;
         const ty=event.negative?(zero<145?63:224):(zero<145?181+lane*24:62+lane*24);
         const caption=event.negative?"第 "+year+" 年转负":event.name+" "+event.when;
         line(a,b+(ty>b?6:-6),mid,ty,color+"88");
-        ctx.fillStyle="#ffffff";ctx.fillRect(mid-75,ty-12,150,22);
+        ctx.fillStyle="#ffffff";ctx.fillRect(mid-half,ty-(slide?15:12),2*half,slide?26:22);
         label(caption,mid,ty+5,color,"center",true);
       }
+      return chart;
     }
 
 
@@ -716,20 +742,7 @@ function initHourShareGroups(){
       ];
       document.getElementById("utilizationRows").innerHTML = utilizationRows.map(([name, y1, avgValue, note], index) => `<tr><td>${name}</td><td>${index < 3 ? pct(y1) : fmt(y1, 0)}</td><td>${index < 3 ? pct(avgValue) : fmt(avgValue, 0)}</td><td class="muted">${note}</td></tr>`).join("");
 
-      const events=new Map();
-      let previous=-r.costs.total, recoveries=0;
-      for(const y of r.rows){
-        if(previous<0 && y.cumulative>=0){
-          const elapsed=y.year-1+(-previous)/y.net;
-          const name=++recoveries===1?"首次回本":"第 "+recoveries+" 次回本";
-          events.set(y.year,{name,when:fmt(elapsed,2)+" 年",detail:name+" "+fmt(elapsed,2)+" 年（约第 "+Math.ceil(elapsed*12-1e-9)+" 个月）"});
-        }else if(previous>=0 && y.cumulative<0 && recoveries){
-          const reason=y.replacementCost>0?"设备更换支出 "+fmt(y.replacementCost,2)+" 万元，":"";
-          events.set(y.year,{negative:true,name:"累计转负",when:"缺口 "+fmt(-y.cumulative,2)+" 万",
-            detail:"第 "+y.year+" 年"+reason+"年末累计缺口 "+fmt(-y.cumulative,2)+" 万元"});
-        }
-        previous=y.cumulative;
-      }
+      const {events,recoveries}=cashFlowEvents(r);
       const endCredit=r.rows.find(y=>y.vat?.balance===0);
       const milestones=[...events.values()];
       const recovery=milestones[0]?.detail||"30 年内未回本";
