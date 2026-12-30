@@ -83,6 +83,7 @@
     @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .inputs { position: static; max-height: none; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2 { grid-template-columns: 1fr; } }
     @media (max-width: 560px) { header { padding: 18px 14px 12px; } main { padding: 12px; } .kpis { grid-template-columns: 1fr; } label { grid-template-columns: 1fr; gap: 5px; } th, td { font-size: 12px; padding: 8px 6px; } .bar-row { grid-template-columns: 76px 1fr 76px; } .account-form { grid-template-columns: 1fr; } .hour-share-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     #cashPanel{min-width:0}
+    #cashPanel [hidden]{display:none!important}
     #cashSummary{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:12px 0;color:#526176;font-size:13px}
     #cashSummary strong{color:#ad4009;font-size:16px}
     #cashSummary span:last-child{margin-left:auto}
@@ -382,11 +383,11 @@
           <p class="muted">每日可放电量为当日放电量加日末余电可输出的电量，已扣除放电损耗。30 年综合值按累计天数或累计电量计算。</p>
       </div>
       <div class="panel content" id="cashPanel">
-        <h2>20 年现金流量表</h2>
-        <div id="cashSummary"></div>
-        <div id="cashEvents"></div>
+        <h2 id="cashTitle">20 年累计净现金流</h2>
+        <div id="cashSummary" hidden></div>
+        <div id="cashEvents" hidden></div>
         <div id="cashPlot"><canvas id="cashCurve" width="2000" height="576" aria-label="建设期至第20年累计净现金流，单位万元"></canvas></div>
-        <div class="cashScroll"><table><thead><tr><th>年度</th><th>总收入</th><th>购电</th><th>租金</th><th>运维</th><th>更换</th><th>期末留抵</th><th>税及附加</th><th>净现金流</th><th>累计净额</th></tr></thead><tbody id="cashRows"></tbody></table></div>
+        <div class="cashScroll"><table id="cashTable" hidden><thead><tr><th>年度</th><th>总收入</th><th>购电</th><th>租金</th><th>运维</th><th>更换</th><th>期末留抵</th><th>税及附加</th><th>净现金流</th><th>累计净额</th></tr></thead><tbody id="cashRows"></tbody></table></div>
       </div>
 
       <div class="panel content">
@@ -417,7 +418,7 @@
   <script src="site-fit.js?v=20261230-daily-storage"></script>
   <script src="settings.js?v=20261230-daily-storage"></script>
 <script src="legacy-export.js?v=20261230-daily-storage"></script>
-<script src="app.js?v=20261231-cash-flow"></script>
+<script src="app.js?v=20270101-cash-role"></script>
   <script src="pptxgen.bundle.js?v=20261230-daily-storage"></script>
   <script src="ppt-dashboard.js?v=20261231-cash-flow"></script>
 <dialog id="adminEnergyDialog" aria-label="管理员分时电力分析"><div class="energy-toolbar"><strong>分时电力分析</strong><button id="adminEnergyClose" type="button">关闭</button></div><p id="adminEnergyStatus" role="status"></p><iframe id="adminEnergyFrame" title="电价矩阵与电力流向" src="admin-energy.html?v=20261230-daily-storage"></iframe></dialog><script src="admin-energy-client.js?v=20261230-daily-storage"></script>

@@ -110,8 +110,23 @@ const chargingOnlyModel=(report,area,year=1)=>{
   limit8,parity,target85,civilSaved:full.civil-compact.civil,rentSaved:full.rows[0].rent-compact.rows[0].rent};
 };
 
+// Only the selected year's daily indicators and comparison totals belong in the dialog.
+const chargingSummary=(report,area,year)=>{
+ const result=chargingOnlyModel(report,area,year);
+ if(!result)return null;
+ const {full,compact,daily,projectInvest,investGap,areaOther,share,gunGoal,parity,target85,civilSaved,rentSaved}=result;
+ const summary=({civil,other,invest,payback,rentTotal,rows})=>({civil,other,invest,payback,rentTotal,firstRent:rows[0].rent});
+ return {full:summary(full),compact:summary(compact),year9Balance:compact.rows[8]?.cumulative,
+  daily,projectInvest,investGap,areaOther,share,gunGoal,parity,target85,civilSaved,rentSaved};
+};
+
 (()=>{
  let latest,dialog,areaInput,unitInput,yearInput,body,fit,areaSource='total';
+ let pending,revision=0;
+ function cancelComparison(){
+  clearTimeout(pending);
+  revision++;
+ }
  const num=(v,d=0)=>new Intl.NumberFormat('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
  const pay=o=>o.payback===null?'未回本':num(o.payback,2)+' 年';
  const yuan=(v,d=0)=>num(v,d)+' 元';
@@ -188,6 +203,7 @@ const chargingOnlyModel=(report,area,year=1)=>{
   document.getElementById('appShell').append(dialog);
   areaInput=dialog.querySelector('#cc-area');unitInput=dialog.querySelector('#cc-unit');body=dialog.querySelector('#cc-body');
   yearInput=dialog.querySelector('#cc-year');
+  dialog.addEventListener('close',cancelComparison);
   if(window.siteFit){
    areaInput.previousSibling.textContent='经济面积（㎡） ';
    unitInput.previousSibling.textContent='单枪综合面积（㎡/枪） ';
@@ -203,6 +219,8 @@ const chargingOnlyModel=(report,area,year=1)=>{
   });
  }
  function paint(){
+  cancelComparison();
+  if(!latest)return;
   const total=latest.x.siteArea;
   const guns=latest.x.fastGuns+latest.x.slowGuns;
   const benchmark=fit?.prepare(latest.x);
@@ -213,18 +231,34 @@ const chargingOnlyModel=(report,area,year=1)=>{
   if(areaSource==='unit')areaInput.value=Number.isFinite(area)?area:'';
   else unitInput.value=linked?Number(fit?linked.unit.toFixed(2):linked.unit.toPrecision(8)):'';
   if(!fit)areaInput.max=total;
-  const r=chargingOnlyModel(latest,area,Number(yearInput.value));
+  const selectedArea=fit?Math.min(area,total):area,year=Number(yearInput.value);
+  const show=result=>paintResult(benchmark,area,total,guns,result);
+  if(!(selectedArea>0&&selectedArea<=total&&guns>0))return show(null);
+  if(!latest.chartOnly)return show(chargingSummary(latest,selectedArea,year));
+  const token=revision;
+  fit?.paint(benchmark.info,latest.x,area,null,null);
+  body.textContent='正在测算…';
+  pending=setTimeout(async()=>{
+   try{
+    const data=await api('calculate-charging',{input:sensitivityInput({result:latest}),area:selectedArea,year});
+    if(token===revision)show(data);
+   }catch(error){
+    if(token===revision)body.textContent=error.message;
+   }
+  },250);
+ }
+ function paintResult(benchmark,area,total,guns,r){
   if(fit&&guns>0&&total>0&&area>total){
-   const actual=chargingOnlyModel(latest,total,Number(yearInput.value));
+   const actual=r;
    fit.paint(benchmark.info,latest.x,area,null,actual.target85);
-   body.innerHTML='<div class="cc-grid">'+kpi('实际项目总投入',wan(actual.projectInvest))+kpi('实际项目回本',pay(actual.full))+kpi('实际首年租金',wan(actual.full.rows[0].rent))+kpi('单枪运营毛利',yuan(actual.daily.perGun,2))+goalView(actual)+'</div>';return;
+   body.innerHTML='<div class="cc-grid">'+kpi('实际项目总投入',wan(actual.projectInvest))+kpi('实际项目回本',pay(actual.full))+kpi('实际首年租金',wan(actual.full.firstRent))+kpi('单枪运营毛利',yuan(actual.daily.perGun,2))+goalView(actual)+'</div>';return;
   }
   fit?.paint(benchmark.info,latest.x,area,r,r?.target85);
   if(!r){body.innerHTML='<p class="cc-warn">'+(guns<=0?'请先在原页面填写充电枪数。':total<=0?'请先在原页面填写计租总面积。':fit?'请输入大于零的有效面积。':'充电区面积应大于 0，且不超过计租总面积 '+sqm(total)+'。')+'</p>';return;}
   const {daily:d,compact,full}=r;
   const pct=num(r.share*100,1),otherPct=num((1-r.share)*100,1);
   const areaLabel=`充电区 ${sqm(area)}，非充电区 ${sqm(r.areaOther)}`;
-  const first=compact.rows[0],gap=compact.rows[8]?.cumulative;
+  const gap=r.year9Balance;
   const areaFacts=`<div class="cc-bar" role="img" aria-label="${areaLabel}"><span class="cc-used" style="width:${r.share*100}%"></span><span class="cc-unused" style="width:${(1-r.share)*100}%"></span></div>
    <div class="cc-legend"><div><i class="cc-used"></i>充电区 <b>${sqm(area)}</b> · ${pct}%<small>充电区基础建设费 <b>${wan(compact.civil)}</b></small></div>
    <div><i class="cc-unused"></i>非充电区 <b>${sqm(r.areaOther)}</b> · ${otherPct}%<small>非充电区基础建设费 <b>${wan(r.civilSaved)}</b></small></div>
@@ -237,9 +271,9 @@ const chargingOnlyModel=(report,area,year=1)=>{
    ['全面积回本（同口径）',pay(full),'<div class="cc-pairline"><div>项目总投入 <b>'+wan(r.projectInvest)+'</b></div></div>'],true)}
    <div class="cc-split">投入差额 <b>${wan(r.investGap)}</b> · 非充电区土建 ${wan(r.civilSaved)} ＋ 其他成本分摊 ${wan(full.other-compact.other)}</div>
    ${gap<-.00001?`<div class="cc-split">第 9 年末资金缺口 <b>${wan(-gap)}</b></div>`:''}</article>`;
-  const rent=`<article class="cc-cell cc-rent"><h3>租金对比 · ${compact.rows.length} 年测算期</h3><div class="cc-dual">${columns(
-   ['充电区首年租金',wan(first.rent),'<small>测算期累计：'+wan(compact.rentTotal)+'</small>'],
-   ['全站首年租金',wan(full.rows[0].rent),'<small>测算期累计：'+wan(full.rentTotal)+'</small>'],true)}</div></article>`;
+  const rent=`<article class="cc-cell cc-rent"><h3>租金对比 · ${latest.rows.length} 年测算期</h3><div class="cc-dual">${columns(
+   ['充电区首年租金',wan(compact.firstRent),'<small>测算期累计：'+wan(compact.rentTotal)+'</small>'],
+   ['全站首年租金',wan(full.firstRent),'<small>测算期累计：'+wan(full.rentTotal)+'</small>'],true)}</div></article>`;
   const service=`<div class="cc-break"><div>日充电量 <span>${num(d.kwh)} 度</span></div><div>单度服务费 <span>${new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:4}).format(d.unitFee)} 元/度</span></div></div>`;
   const deductions=`<div class="cc-break"><div>加：品牌收入 <span>${yuan(d.brand)}</span></div><div>加：车生活收入 <span>${yuan(d.carLife)}</span></div><div>减：租金 <span>${yuan(d.rent)}</span></div><div>减：运维 <span>${yuan(d.ops)}</span></div><div>减：税费 <span>${yuan(d.tax)}</span></div></div>`;
   const finance=`<div class="cc-grid">${compare}
@@ -258,6 +292,8 @@ const chargingOnlyModel=(report,area,year=1)=>{
   if(dialog.open)paint();
  };
  window.clearChargingOnly=()=>{
+  cancelComparison();
+  if(body)body.replaceChildren();
   latest=null;
   if(dialog?.open)dialog.close();
   const button=document.getElementById('chargingCompareOpen');
@@ -369,14 +405,21 @@ const PROVINCE_CONFIGS={};
       resetHourShares(false);
     }
 
+    function setCashDetailsVisible(visible) {
+      document.getElementById("cashTitle").textContent=visible?"20 年现金流量表":"20 年累计净现金流";
+      for(const id of ["cashSummary","cashEvents","cashTable"])document.getElementById(id).hidden=!visible;
+      if(!visible)for(const id of ["cashSummary","cashEvents","cashRows"])document.getElementById(id).replaceChildren();
+    }
+
     function cashFlowEvents(r) {
       const events=new Map();
       let previous=-r.costs.total, recoveries=0;
       for(const y of r.rows){
+        if(!Number.isFinite(y.cumulative))break;
         if(previous<0 && y.cumulative>=0){
-          const elapsed=y.year-1+(-previous)/y.net;
+          const elapsed=y.year-1+(-previous)/(y.cumulative-previous);
           const name=++recoveries===1?"首次回本":"第 "+recoveries+" 次回本";
-          events.set(y.year,{name,when:fmt(elapsed,2)+" 年",detail:name+" "+fmt(elapsed,2)+" 年（约第 "+Math.ceil(elapsed*12-1e-9)+" 个月）"});
+          events.set(y.year,{name,elapsed,when:fmt(elapsed,2)+" 年",detail:name+" "+fmt(elapsed,2)+" 年（约第 "+Math.ceil(elapsed*12-1e-9)+" 个月）"});
         }else if(previous>=0 && y.cumulative<0 && recoveries){
           const reason=y.replacementCost>0?"设备更换支出 "+fmt(y.replacementCost,2)+" 万元，":"";
           events.set(y.year,{negative:true,name:"累计转负",when:"缺口 "+fmt(-y.cumulative,2)+" 万",
@@ -434,7 +477,7 @@ const PROVINCE_CONFIGS={};
       let last=-200,lane=0;
       for(const [year,event] of events){
         if(year>20)break;
-        const a=x(event.negative?year:year-1-series[year-1]/r.rows[year-1].net);
+        const a=x(event.negative?year:event.elapsed);
         const b=event.negative?y(series[year]):zero;
         const color=event.negative?red:blue;
         if(event.negative){
@@ -743,11 +786,21 @@ function initHourShareGroups(){
       document.getElementById("utilizationRows").innerHTML = utilizationRows.map(([name, y1, avgValue, note], index) => `<tr><td>${name}</td><td>${index < 3 ? pct(y1) : fmt(y1, 0)}</td><td>${index < 3 ? pct(avgValue) : fmt(avgValue, 0)}</td><td class="muted">${note}</td></tr>`).join("");
 
       const {events,recoveries}=cashFlowEvents(r);
-      const endCredit=r.rows.find(y=>y.vat?.balance===0);
       const milestones=[...events.values()];
-      const recovery=milestones[0]?.detail||"30 年内未回本";
       const outstanding=milestones.at(-1)?.negative;
-      document.getElementById("payback").nextElementSibling.textContent=outstanding?"首次回本后转负，期末尚未补足":recoveries>1?"首次回本 · "+milestones.at(-1).detail:"按累计净现金流首次转正计算";
+      document.getElementById("payback").nextElementSibling.textContent=outstanding?(r.chartOnly?"首次回本后转负，第 20 年末尚未补足":"首次回本后转负，期末尚未补足"):recoveries>1?"首次回本 · "+milestones.at(-1).detail:"按累计净现金流首次转正计算";
+      const showDetails=isAdminAccount()&&!r.chartOnly;
+      setCashDetailsVisible(showDetails);
+      if(showDetails)renderCashDetails(r,events,milestones,outstanding);
+      drawCashCurve(r,events);
+
+      renderSensitivity(r);
+    }
+
+    function renderCashDetails(r,events,milestones,outstanding) {
+      const first=r.rows[0];
+      const endCredit=r.rows.find(y=>y.vat?.balance===0);
+      const recovery=milestones[0]?.detail||"30 年内未回本";
       document.getElementById("cashEvents").innerHTML=milestones.slice(1).map(e=>e.negative?"<b>"+e.detail+"</b>":"<strong>"+e.detail+"</strong>").join("；")+
         (outstanding?"；截至第 30 年末未再次回本。":"")+
         '<div class="muted">回本时间从投运起算，按当年净现金流均匀折算；设备更换支出计入当年。表内列前 20 年，回本判断覆盖 30 年。</div>';
@@ -765,9 +818,6 @@ function initHourShareGroups(){
           return '<tr class="'+style+'"><td>第 '+y.year+' 年'+tag+'</td>'+
             cells([y.electricityIncome+y.serviceIncome+y.brand+y.carLife,y.storageCost,y.landCost,y.ops,y.replacementCost,y.vat?.balance||0,y.tax,y.net,y.cumulative])+'</tr>';
         }).join('');
-      drawCashCurve(r,events);
-
-      renderSensitivity(r);
     }
 
 
@@ -794,6 +844,9 @@ async function api(route,body={},authenticated=true,retry=true){
   return data;
 }
 function setAuthVisible(visible){
+  setCashDetailsVisible(false);
+  const chart=document.getElementById('cashCurve');
+  chart.getContext('2d').clearRect(0,0,chart.width,chart.height);
   document.getElementById('loginView').classList.toggle('hidden',visible);
   document.getElementById('appShell').classList.toggle('hidden',!visible);
   document.getElementById('accountToggleBtn').classList.toggle('hidden',!isAdminAccount());
