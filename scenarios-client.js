@@ -30,7 +30,7 @@
     const {scenario}=await api('get-scenario',{id:item.id,...scope()});if(!live())return;
     const select=document.querySelector('select[data-key="province"]');
     if(!Object.hasOwn(PROVINCE_CONFIGS,scenario.province))throw new Error('此账号不能调用该省份方案');
-    select.value=scenario.province;applyProvinceDefaults();
+    select.value=scenario.province;applyProvinceDefaults();if(scenario.province==='hubei')showWuhan('hubei',scenario.input.wuhanSummer??0);
     const strategy=document.querySelector('select[data-key="storageStrategy"]');
     if(strategy)strategy.value=scenario.input.storageStrategy??'ideal';
     for(const field of document.querySelectorAll('#vatSettings input'))field.value=field.defaultValue;

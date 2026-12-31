@@ -62,5 +62,5 @@ text('金额：万元/年；总充电量及配置不变',490,813,320,20,11,muted
 for(const tick of [0,5,10,15])if(tick<max*100)text(tick+'%',44,gy+gh-tick/100/max*gh-8,52,18,10,muted);
 text('品牌收入计入第 2 至 7 年。建设投资不含租金和运维费。现金流图展示前 20 年，回本周期按 30 年测算。',42,863,1510,21,13,muted);
 
-await ppt.writeFile({fileName:'场站投资测算看板-'+province+'.pptx'});
+await ppt.writeFile({fileName:'场站投资测算看板-'+province+'.pptx'});globalThis.CustomEvent&&document.dispatchEvent?.(new CustomEvent("station-export",{detail:"PPT"}));
 }catch(error){console.error(error);alert('导出PPT失败：'+(error.message||error));}finally{button.disabled=!serverReport;}});})();

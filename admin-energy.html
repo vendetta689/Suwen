@@ -17,7 +17,7 @@ body{font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fon
 <section class="band"><h2>04 / 与现有年度模型闭合核对</h2><div class="kpis" id="annual"></div><p class="note" id="closure"></p><p class="note">全年充电量按月均分，再除以当月天数；因此代表日用电量可能与输入的场站日充电量略有差异。首年光伏衰减、储能衰减、充放电规则、购电损耗均直接沿用当前模型。全年金额为各月代表日金额乘当月天数后求和。仅核对光储增效与购电成本，不计充电收入、运维、租金及税费，不等同于净现金流。</p></section>
 </main><footer>数据来自当前方案，金额按首年计算。</footer>
 <script>const MONTH_DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
-const names={jiangsu:'江苏',zhejiang:'浙江',chongqing:'重庆',guangdong:'广东',sichuan:'四川',anhui:'安徽',hunan:'湖南',shanghai:'上海'};
+const names={jiangsu:'江苏',zhejiang:'浙江',chongqing:'重庆',guangdong:'广东',sichuan:'四川',anhui:'安徽',hunan:'湖南',shanghai:'上海',hubei:'湖北·武汉（试算）'};
 const labels={sharp:'尖峰',peak:'峰',flat:'平',valley:'谷',deepValley:'深谷'},colors={sharp:'#be5d7d',peak:'#ed8a45',flat:'#8294ab',valley:'#18a283',deepValley:'#488fc4'};
 const $=id=>document.getElementById(id),n=(v,d=1)=>Number(v).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});let state,month=0,hour=15;
 

@@ -146,7 +146,7 @@
         ctx.fillRect(0, 0, width, maxHeight);
         let y = padding;
         y = drawText(getText(document.querySelector("header h1")) || "Report", padding, y, width - padding * 2, { fontSize: 28, weight: 800, lineHeight: 36 });
-        y = drawText(`${new Date().toLocaleString("zh-CN")}    ${provinceConfig(getInputs()).name}`, padding, y + 4, width - padding * 2, { fontSize: 14, color: "#667085", lineHeight: 22 }) + 18;
+        y = drawText(`${new Date().toLocaleString("zh-CN")}    ${document.querySelector("select[data-key=province] option:checked")?.textContent || "场站"}`, padding, y + 4, width - padding * 2, { fontSize: 14, color: "#667085", lineHeight: 22 }) + 18;
         const leftY = drawInputs(padding, y, leftWidth);
         let rightY = drawKpis(padding + leftWidth + gap, y, rightWidth);
         document.querySelectorAll(".results .panel.content:not(#accountPanel)").forEach(panel => {
@@ -175,13 +175,13 @@
         output.getContext("2d").drawImage(canvas, 0, 0);
         const blob = await new Promise(resolve => output.toBlob(resolve, "image/png", 1));
         if (!blob) throw new Error("PNG export failed");
-        const provinceName = provinceConfig(getInputs()).name;
+        const provinceName = document.querySelector("select[data-key=province] option:checked")?.textContent || "场站";
         const dateText = new Date().toISOString().slice(0, 10);
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
         link.download = `ev-calc-${provinceName}-${dateText}.png`;
         document.body.appendChild(link);
-        link.click();
+        link.click();globalThis.CustomEvent&&document.dispatchEvent?.(new CustomEvent("station-export",{detail:"截图"}));
         link.remove();
         URL.revokeObjectURL(link.href);
       } catch (error) {

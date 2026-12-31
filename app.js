@@ -317,6 +317,7 @@ const PROVINCE_CONFIGS={};
       shanghai: "上海"
     };
 
+PROVINCE_NAMES.hubei="湖北·武汉（试算）";
     const fmt = (n, d = 1) => Number.isFinite(n) ? n.toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d }) : "-";
     const wan = n => `${fmt(n, 1)}`;
     const yuanToWan = n => n / 10000;
@@ -327,7 +328,7 @@ const PROVINCE_CONFIGS={};
     function getInputs() {
       const inputs = Object.fromEntries([...document.querySelectorAll("input[data-key]")].map(input => [input.dataset.key, Number(input.value) || 0]));
       const selects = Object.fromEntries([...document.querySelectorAll("select[data-key]")].map(select => [select.dataset.key, select.value]));
-      return { ...MODEL_DEFAULTS, ...inputs, ...selects, monthlyLoad:Number(document.getElementById("loadProfile").value) };
+      return { ...MODEL_DEFAULTS, ...inputs, ...selects, monthlyLoad:Number(document.getElementById("loadProfile").value),...(selects.province==="hubei"?{wuhanSummer:Number(document.getElementById("wuhanSummer").value)}:{}) };
     }
 
 
@@ -380,7 +381,7 @@ const PROVINCE_CONFIGS={};
 
     function applyProvinceDefaults() {
       const x = getInputs();
-      const prices = provinceConfig(x).prices;
+      showWuhan(x.province,0); const prices = provinceConfig(x).prices;
       Object.entries(prices).forEach(([key, value]) => {
         const input = document.querySelector(`input[data-key="${key}"]`);
         if (input) input.value = value;
@@ -458,7 +459,7 @@ const PROVINCE_CONFIGS={};
         label("累计净现金流（万元）",12,23,"#203451","left",true);
         label("第 20 年末  "+fmt(series[20],2)+" 万元",962,23,"#203451","right",true);
       }
-      const blue="#325f9c",orange="#bf480d",red="#b53d36";
+      const blue="#1ca7e0",orange="#076d99",red="#b53d36";
       for(let k=bottom;k<=top+tick*.001;k+=tick){
         line(x(0),y(k),x(20),y(k),"#e5eaf0");
         label(fmt(k,0),80,y(k)+5,"#53657a","right");
@@ -793,6 +794,7 @@ function initHourShareGroups(){
       setCashDetailsVisible(showDetails);
       if(showDetails)renderCashDetails(r,events,milestones,outstanding);
       drawCashCurve(r,events);
+      document.dispatchEvent(new CustomEvent("station-report",{detail:r}));
 
       renderSensitivity(r);
     }
@@ -917,6 +919,13 @@ document.getElementById('accountRows').addEventListener('click',handleAccountAct
 document.getElementById('resetHourSharesBtn').addEventListener('click',()=>resetHourShares(true));
 document.querySelectorAll('input[data-key]').forEach(el=>el.addEventListener('input',render));
 document.querySelectorAll('select[data-key]').forEach(el=>el.addEventListener('change',()=>{if(el.dataset.key==='province')applyProvinceDefaults();render();}));
+function showWuhan(province,summer){
+ const active=province==='hubei'
+ document.getElementById('wuhanOptions').classList.toggle('hidden',!active)
+ document.getElementById('wuhanSummer').value=summer?'1':'0'
+ document.getElementById('summerNote').classList.toggle('hidden',!summer)
+}
+document.getElementById('wuhanSummer').addEventListener('change',e=>{showWuhan('hubei',Number(e.target.value));render()})
 const hourBandEditor=initHourShareGroups();
 // Remove the legacy plaintext account cache on this origin during migration.
 localStorage.removeItem('ev-calc-accounts');sessionStorage.removeItem('ev-calc-current-user');
